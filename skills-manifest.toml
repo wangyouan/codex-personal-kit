@@ -107,6 +107,17 @@ dependencies = "Compatible Python 3.12; faster-whisper, PyAV, CTranslate2 and a 
 post_install = "Use the local Anaconda codex environment or CODEX_AUDIO_PYTHON; configure --libs/--model and run scripts/transcribe.py --check. Keep recordings, transcripts, models and runtime dependencies local."
 
 [[skill]]
+name = "ugreen-nas-access"
+mode = "vendor"
+source_path = "skills/ugreen-nas-access"
+install_name = "ugreen-nas-access"
+source_repo = "wangyouan/codex-personal-kit"
+source_ref = "main"
+exportable = true
+dependencies = "Windows SMB access; authorized LAN/VPN route and existing user authentication."
+post_install = "Verify DX4600PRO-DBE3 and the task's UNC path in the actual Windows user context. Keep SMB credentials local and follow project workspace/archive paths."
+
+[[skill]]
 name = "amdserver-access"
 mode = "vendor"
 source_path = "skills/amdserver-access"
