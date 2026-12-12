@@ -5,4 +5,4 @@ description: Compatibility alias for executing Stata do-files through stata-regr
 
 # Compatibility entry
 
-Use [stata-regression-workflow](../stata-regression-workflow/SKILL.md), execution-only mode. The old `scripts/run_stata.ps1` forwards its unchanged parameters to the canonical runner. Preserve the existing do-file specification; do not expand an execution request into model exploration.
+Use [stata-regression-workflow](../stata-regression-workflow/SKILL.md), execution-only mode. The old `scripts/run_stata.ps1` forwards `-DoFile`, `-StataExe`, `-WorkingDirectory` and `-SuccessMarker` to the canonical runner. The caller's current directory is the default for relative paths and the batch log. Preserve the existing do-file specification; do not expand an execution request into model exploration.

@@ -9,7 +9,7 @@
 运行时分别配置，技能文件不携带以下依赖、模型或本机工作资料：
 
 - Python：兼容的 Python 3.12，优先 Anaconda `codex`；`CODEX_AUDIO_PYTHON` 可指定其他已核验解释器。
-- 依赖目录：默认取当前用户临时目录下的 `lv-audio-libs`，可用 `--libs` 指定。
+- 默认从所选解释器加载依赖。只有显式传入 `--libs` 时才优先使用外部目录。`--check-runtime` 可独立检查设备和包，`--check` 还核对模型文件。
 - 模型目录：默认取当前用户临时目录下的 `lv-whisper-turbo`，可用 `--model` 指定。
 - 任务脚本：本技能的 `scripts/transcribe.py`；通过参数传入音频、归档目录及提示词。
 
@@ -31,37 +31,9 @@
 
 用最新 pwsh 调用本技能脚本，通过 `--input`、`--output-dir`、`--prompt` 明确指定本次录音、面谈归档目录及正确姓名、已知主题术语。同时检查输出重名情况。
 
-技能脚本包含以下必要设置：
+按 [技能入口](../SKILL.md#环境与运行) 的示例选择解释器和本地任务目录，使用同一套设备、依赖及模型参数完成检查和转录。显式指定的依赖路径无效时先纠正路径。仅用 CPU 时选择 `--device cpu`。检查只验证导入、设备和必需文件，不会实际加载模型。
 
-```python
-sys.path.insert(0, str(libs))
-dll_handles = []
-for p in libs.glob('nvidia/**/bin'):
-    os.environ['PATH'] = str(p) + os.pathsep + os.environ.get('PATH', '')
-    dll_handles.append(os.add_dll_directory(str(p)))
-
-model = WhisperModel(model_path, device='cuda', compute_type='float16')
-segments, info = model.transcribe(
-    audio_path, language='zh', beam_size=5,
-    vad_filter=True, condition_on_previous_text=False,
-    initial_prompt='使用正确姓名及已知研究术语的简短提示；请使用简体中文。'
-)
-```
-
-不要给提示词塞入预期结论。保留 DLL 句柄直至识别结束。`segments` 是惰性迭代器，必须遍历才会真正完成识别。
-
-调用方式（先指定本机已核验的 Python 3.12 路径）：
-
-```powershell
-$audioPython = $env:CODEX_AUDIO_PYTHON
-if (-not $audioPython) {
-    $audioPython = Join-Path $env:USERPROFILE 'anaconda3/envs/codex/python.exe'
-}
-$audioScript = Join-Path $env:USERPROFILE '.codex/skills/audio-transcribe-archive/scripts/transcribe.py'
-& $audioPython $audioScript --check
-if ($LASTEXITCODE -ne 0) { throw '环境检查未通过。' }
-& $audioPython $audioScript --input '<录音绝对路径.MP3>' --output-dir '<本次归档目录>' --prompt '已知术语；请使用简体中文。'
-```
+如自行调用库，保留 DLL 句柄直至识别结束，遍历惰性迭代器 `segments` 才能完成识别。不要在提示词中写入预期结论。
 
 输出每段起止秒数及文本至 JSON，同时输出带时间戳的 UTF-8 TXT；可保留 avg_logprob、no_speech_prob 供排查，但它们不等于文字正确率。长录音持续报告进度，检查进程完成和输出完整性；已有半成品不能当作已完成。
 

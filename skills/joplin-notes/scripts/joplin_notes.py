@@ -7,6 +7,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import closing
+from http.client import HTTPException
 from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -17,6 +19,7 @@ if hasattr(sys.stderr, "reconfigure"):
 DEFAULT_PROFILE = Path.home() / ".config" / "joplin-desktop"
 DEFAULT_DB = DEFAULT_PROFILE / "database.sqlite"
 DEFAULT_PORTS = range(41184, 41195)
+SQLITE_READ_COMMANDS = {"list-notebooks", "recent", "search", "read-title"}
 
 
 def print_json(obj) -> None:
@@ -55,6 +58,12 @@ def load_settings_token(profile: str | None) -> str | None:
 
 
 def resolve_token(args) -> str | None:
+    if args.profile is not None:
+        # A machine-wide token could identify a different profile.
+        token = load_settings_token(args.profile)
+        if args.token and args.token != token:
+            raise SystemExit("Cannot verify --token against the selected Joplin --profile.")
+        return token
     return (
         args.token
         or os.environ.get("JOPLIN_TOKEN")
@@ -86,10 +95,11 @@ def resolve_port(args) -> int | None:
 def api_base(args) -> tuple[str, str]:
     token = resolve_token(args)
     if not token:
-        raise SystemExit("Joplin API token not found. Pass --token, set JOPLIN_TOKEN, or enable it in Joplin settings.")
+        source = "the selected --profile settings" if args.profile else "Joplin settings or JOPLIN_TOKEN"
+        raise SystemExit(f"Joplin API token not found. Check {source}. Automatic SQLite fallback is read-only.")
     port = resolve_port(args)
     if not port:
-        raise SystemExit("Joplin Web Clipper API is not reachable on ports 41184-41194.")
+        raise SystemExit("Joplin Web Clipper API is unavailable. Check the service and port. Automatic SQLite fallback is read-only.")
     return f"http://127.0.0.1:{port}", token
 
 
@@ -107,12 +117,12 @@ def api_request(args, method: str, path: str, params: dict | None = None, payloa
     try:
         with urllib.request.urlopen(req, timeout=15) as res:
             raw = res.read().decode("utf-8")
+        return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        raise SystemExit(f"Joplin API error {exc.code}: {detail}") from exc
-    if not raw:
-        return {}
-    return json.loads(raw)
+        raise SystemExit(f"Joplin API {method} failed (HTTP {exc.code}). Verify the target before retrying.") from None
+    except (OSError, HTTPException, ValueError):
+        # Do not include the request URL, which contains the API token.
+        raise SystemExit(f"Joplin API {method} failed. Check the connection and verify the target before retrying.") from None
 
 
 def api_paginate(args, path: str, params: dict | None = None) -> list[dict]:
@@ -283,11 +293,17 @@ def api_append_title(args) -> None:
     print_json({"appended": True, "id": note["id"], "title": data.get("title", args.title)})
 
 
-def sqlite_connect(db_path: str | None, write: bool = False) -> sqlite3.Connection:
-    path = Path(db_path).expanduser() if db_path else DEFAULT_DB
-    if not path.exists():
+def sqlite_connect(args, write: bool = False) -> sqlite3.Connection:
+    if write and (args.backend != "sqlite" or not args.db):
+        raise SystemExit("Direct writes require --backend sqlite and an explicit --db path.")
+    profile_db = Path(args.profile).expanduser() / "database.sqlite" if args.profile else DEFAULT_DB
+    path = (Path(args.db).expanduser() if args.db else profile_db).resolve()
+    if args.profile and path != profile_db.resolve():
+        raise SystemExit("The selected --db does not match database.sqlite in --profile.")
+    if not path.is_file():
         raise SystemExit(f"Joplin database not found: {path}")
-    con = sqlite3.connect(str(path) if write else f"file:{path}?mode=ro", uri=not write)
+    mode = "rw" if write else "ro"
+    con = sqlite3.connect(f"{path.as_uri()}?mode={mode}", uri=True)
     con.row_factory = sqlite3.Row
     return con
 
@@ -304,7 +320,7 @@ def row_to_dict(row: sqlite3.Row, include_body: bool = False) -> dict:
 
 
 def sqlite_list_notebooks(args) -> None:
-    con = sqlite_connect(args.db)
+    con = sqlite_connect(args)
     rows = con.execute(
         "SELECT id, title, parent_id, updated_time FROM folders WHERE deleted_time = 0 ORDER BY lower(title)"
     ).fetchall()
@@ -312,7 +328,7 @@ def sqlite_list_notebooks(args) -> None:
 
 
 def sqlite_recent(args) -> None:
-    con = sqlite_connect(args.db)
+    con = sqlite_connect(args)
     rows = con.execute(
         """
         SELECT id, title, parent_id, updated_time, user_updated_time, length(body) AS body_len
@@ -327,7 +343,7 @@ def sqlite_recent(args) -> None:
 
 
 def sqlite_search(args) -> None:
-    con = sqlite_connect(args.db)
+    con = sqlite_connect(args)
     like = f"%{args.query}%"
     rows = con.execute(
         """
@@ -369,43 +385,45 @@ def sqlite_find_note_by_title(con: sqlite3.Connection, title: str) -> sqlite3.Ro
 
 
 def sqlite_read_title(args) -> None:
-    con = sqlite_connect(args.db)
-    row = sqlite_find_note_by_title(con, args.title)
+    with closing(sqlite_connect(args)) as con:
+        row = sqlite_find_note_by_title(con, args.title)
     print_json(row_to_dict(row, include_body=not args.metadata_only))
 
 
-def sqlite_update_title(args) -> None:
-    body = Path(args.body_file).read_text(encoding="utf-8")
-    con = sqlite_connect(args.db, write=True)
-    row = sqlite_find_note_by_title(con, args.title)
-    now = int(time.time() * 1000)
-    con.execute("UPDATE notes SET body = ?, updated_time = ?, user_updated_time = ? WHERE id = ?", (body, now, now, row["id"]))
-    con.commit()
-    print_json({"updated": True, "backend": "sqlite", "title": args.title, "id": row["id"], "updated_time_iso": ms_to_iso(now)})
-
-
-def sqlite_append_title(args) -> None:
-    addition = Path(args.body_file).read_text(encoding="utf-8")
-    con = sqlite_connect(args.db, write=True)
-    row = sqlite_find_note_by_title(con, args.title)
-    current = row["body"] or ""
-    separator = "\n\n" if current.strip() else ""
-    body = current.rstrip() + separator + addition.strip() + "\n"
-    now = int(time.time() * 1000)
-    con.execute("UPDATE notes SET body = ?, updated_time = ?, user_updated_time = ? WHERE id = ?", (body, now, now, row["id"]))
-    con.commit()
-    print_json({"appended": True, "backend": "sqlite", "title": args.title, "id": row["id"], "updated_time_iso": ms_to_iso(now)})
+def sqlite_write_title(args) -> None:
+    with closing(sqlite_connect(args, write=True)) as con, con:
+        body = Path(args.body_file).read_text(encoding="utf-8")
+        con.execute("BEGIN IMMEDIATE")
+        row = sqlite_find_note_by_title(con, args.title)
+        if row["is_conflict"]:
+            raise SystemExit("Refusing to write to a Joplin conflict note.")
+        action = "updated"
+        if args.command == "append-title":
+            current = (row["body"] or "").rstrip()
+            body = (current + "\n\n" if current else "") + body.strip() + "\n"
+            action = "appended"
+        now = int(time.time() * 1000)
+        con.execute("UPDATE notes SET body = ?, updated_time = ?, user_updated_time = ? WHERE id = ?", (body, now, now, row["id"]))
+    print_json({action: True, "backend": "sqlite", "title": args.title, "id": row["id"], "updated_time_iso": ms_to_iso(now)})
 
 
 def should_use_api(args) -> bool:
-    if args.backend == "api":
-        return True
+    if args.db is not None and not args.db.strip():
+        raise SystemExit("--db must identify an existing database.")
     if args.backend == "sqlite":
         return False
+    if args.db is not None:
+        if args.backend == "api" or args.command not in SQLITE_READ_COMMANDS:
+            raise SystemExit("--db cannot target an API operation. Direct SQLite writes require --backend sqlite and --db.")
+        return False
+    if args.backend == "api" or args.command not in SQLITE_READ_COMMANDS:
+        return True
     return bool(resolve_token(args) and resolve_port(args))
 
 
 def dispatch(args) -> None:
+    if args.profile is not None and not args.profile.strip():
+        raise SystemExit("--profile must identify a Joplin profile directory.")
     backend_api = should_use_api(args)
     api_funcs = {
         "list-notebooks": api_list_notebooks,
@@ -423,22 +441,25 @@ def dispatch(args) -> None:
         "recent": sqlite_recent,
         "search": sqlite_search,
         "read-title": sqlite_read_title,
-        "update-title": sqlite_update_title,
-        "append-title": sqlite_append_title,
+        "update-title": sqlite_write_title,
+        "append-title": sqlite_write_title,
     }
     funcs = api_funcs if backend_api else sqlite_funcs
     if args.command not in funcs:
         raise SystemExit(f"Command '{args.command}' requires the Joplin Web Clipper API. Use --backend api.")
-    funcs[args.command](args)
+    try:
+        funcs[args.command](args)
+    except sqlite3.Error as exc:
+        raise SystemExit(f"Joplin SQLite operation failed. Check the selected database: {exc}") from None
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Access local Joplin notes via Web Clipper API, with SQLite fallback.")
+    parser = argparse.ArgumentParser(description="Access Joplin via Web Clipper. Automatic SQLite fallback is read-only.")
     parser.add_argument("--backend", choices=["auto", "api", "sqlite"], default="auto")
     parser.add_argument("--token", help="Joplin Web Clipper API token. Prefer JOPLIN_TOKEN for repeat use.")
     parser.add_argument("--port", type=int, help="Joplin Web Clipper port. Defaults to JOPLIN_PORT or scan 41184-41194.")
-    parser.add_argument("--profile", help="Joplin profile path for settings.json token discovery.")
-    parser.add_argument("--db", help="SQLite fallback database path.")
+    parser.add_argument("--profile", help="Use this profile's settings.json token and database.sqlite, ignoring global tokens.")
+    parser.add_argument("--db", help="SQLite path. Direct updates and appends require both --backend sqlite and --db.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("list-notebooks")

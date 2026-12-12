@@ -1,0 +1,200 @@
+#requires -Version 7.3
+# Exercise the public commands against a disposable local clone and a fake Codex home.
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+$source = Split-Path -Parent $PSScriptRoot
+foreach ($key in 'GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_COMMON_DIR') {
+    if ([Environment]::GetEnvironmentVariable($key)) { throw "Unset $key before running the sync tests." }
+}
+
+function Assert-SyncTest([bool]$Condition, [string]$Message) {
+    if (-not $Condition) { throw $Message }
+}
+
+function Invoke-SyncTest([string]$Script, [string[]]$Options, [switch]$ExpectFailure) {
+    $file = Join-Path $repo "scripts/$Script.ps1"
+    $output = & pwsh -NoProfile -NonInteractive -File $file -CodexHome $fakeHome @Options 2>&1
+    if (($LASTEXITCODE -ne 0) -ne $ExpectFailure.IsPresent) {
+        throw "Unexpected exit $LASTEXITCODE from $Script $Options. $($output | Out-String)"
+    }
+}
+
+function Set-SyncFixture([string]$Path, [string]$Value) {
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
+    [IO.File]::WriteAllText($Path, $Value)
+}
+
+function Assert-SyncBackup([string]$Root, [string]$Relative, [string]$Original) {
+    foreach ($run in Get-ChildItem -LiteralPath "$Root/backups/personal-kit" -Directory) {
+        $path = Join-Path $run.FullName $Relative
+        if ([IO.File]::Exists($path) -and [IO.File]::ReadAllText($path) -ceq $Original) { return }
+    }
+    throw "Missing original content in backup of $Relative"
+}
+
+$saved = @{}
+foreach ($key in 'GIT_ALLOW_PROTOCOL', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0',
+                'CODEX_HOME', 'USERPROFILE', 'HOME') {
+    $saved[$key] = [Environment]::GetEnvironmentVariable($key)
+}
+$temp = [IO.Directory]::CreateTempSubdirectory('kit-sync-test-').FullName
+try {
+    $repo = Join-Path $temp 'test kit'
+    $fakeHome = Join-Path $temp 'test profile/.codex'
+    $env:GIT_ALLOW_PROTOCOL = 'file'
+    & git clone --quiet --local --no-hardlinks -c "core.hooksPath=$temp/hooks" -- $source $repo
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to create local fixture clone.' }
+    $env:USERPROFILE = $env:HOME = Split-Path -Parent $fakeHome
+    $env:CODEX_HOME = $fakeHome
+    Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter '*.ps1' | Copy-Item -Destination "$repo/scripts" -Force
+
+    $skill = 'auto-mining-did'
+    $brief = "skills/$skill/assets/trial-brief.md"
+    $obsolete = "skills/$skill/references/search-contract.md"
+    $mail = 'skills/xmu-mail/references/credential-discovery.md'
+    $machine = 'rules/machine-environment.md'
+    $single = @('-Apply', '-SkipExternal', '-SkillName', $skill)
+    $full = @('-Apply', '-SkipExternal')
+    $export = 'backup-from-codex'
+    $initialBrief = [IO.File]::ReadAllText("$repo/$brief")
+    $initialObsolete = [IO.File]::ReadAllText("$repo/$obsolete")
+    $initialMail = [IO.File]::ReadAllText("$repo/$mail")
+    $initialRule = [IO.File]::ReadAllText("$repo/rules/README.md")
+    $initialMemory = [IO.File]::ReadAllText("$repo/memories/global/profile.md")
+
+    # Single-skill install, then a cache-only difference.
+    $ignored = @("skills/$skill/.tmp/sample.json", "skills/$skill/__pycache__/m.pyc", "skills/$skill/extra.pyo",
+                 "skills/$skill/sessions/test.json", "skills/$skill/model.onnx")
+    foreach ($relative in $ignored) { Set-SyncFixture "$repo/$relative" 'repo-only' }
+    Invoke-SyncTest install @('-DryRun', '-SkipExternal')
+    Assert-SyncTest (!(Test-Path -LiteralPath $fakeHome)) 'Preview created a Codex home.'
+    Invoke-SyncTest install $single
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$brief") -ceq $initialBrief) 'Missing requested skill.'
+    foreach ($relative in $ignored + @('rules', 'memories', 'skills/xmu-mail')) {
+        Assert-SyncTest (!(Test-Path -LiteralPath "$fakeHome/$relative")) "Unexpected install of $relative"
+    }
+    Set-SyncFixture "$fakeHome/$($ignored[1])" 'local-cache'
+    Invoke-SyncTest install $single
+    $backups = Join-Path $fakeHome 'backups/personal-kit'
+    Assert-SyncTest (!(Test-Path -LiteralPath $backups) -or !(Get-ChildItem -LiteralPath $backups -Force)) 'Cache triggered backup.'
+
+    # A dangerous late input must block the entire installation before the first update.
+    Set-SyncFixture "$fakeHome/$brief" 'previous install'
+    Set-SyncFixture "$repo/$mail" 'XMU_MAIL_PASSWORD=synthetic-test-value'
+    Invoke-SyncTest install $full -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$brief") -ceq 'previous install') 'Partial installation.'
+    Set-SyncFixture "$repo/$mail" $initialMail
+    Invoke-SyncTest install $full
+    Assert-SyncBackup $fakeHome $brief 'previous install'
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$($ignored[1])") -ceq 'local-cache') 'Lost destination cache.'
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$mail") -ceq $initialMail) 'Normal mail documentation was blocked.'
+    foreach ($relative in 'skills/econ-fin-writing/.gitignore','skills/systematic-literature-review/scripts/.systematic-literature-review/cost/price_config.yaml') {
+        Assert-SyncTest ([IO.File]::Exists("$fakeHome/$relative")) "Hidden asset skipped: $relative"
+    }
+
+    # Exercise rollback after writing a first file. On Windows, allow the
+    # second file to be read/backed up but prevent its replacement.
+    if ($IsWindows) {
+        $first = "skills/$skill/SKILL.md"
+        Set-SyncFixture "$fakeHome/$first" 'initial skill'
+        Set-SyncFixture "$fakeHome/$brief" 'locked brief'
+        $lock = [IO.File]::Open("$fakeHome/$brief", 'Open', 'Read', 'Read')
+        try { Invoke-SyncTest install $single -ExpectFailure } finally { $lock.Dispose() }
+        Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$first") -ceq 'initial skill') 'Rollback failed.'
+        Assert-SyncBackup $fakeHome $first 'initial skill'
+        Invoke-SyncTest install $single
+    }
+
+    # Export tests use the same clean Git baseline. Only the temporary clone is staged.
+    Set-SyncFixture "$fakeHome/$machine" 'C:\Users\test-only\python.exe'
+    Set-SyncFixture "$repo/.stignore" 'existing local change'
+    $added = "skills/$skill/references/中文 [1].md"
+    Set-SyncFixture "$fakeHome/$added" 'new reference'
+    Set-SyncFixture "$fakeHome/rules/local/custom.md" 'local only'
+    Set-SyncFixture "$repo/rules/only-in-repo.md" 'keep this rule'
+    Set-SyncFixture "$fakeHome/skills/unmanaged/SKILL.md" 'local only'
+    Set-SyncFixture "$fakeHome/$brief" 'new brief'
+    Remove-Item -LiteralPath "$fakeHome/$obsolete"
+    Set-SyncFixture "$fakeHome/rules/README.md" 'updated rule'
+    Set-SyncFixture "$fakeHome/memories/global/profile.md" 'updated memory'
+    Invoke-SyncTest $export @('-DryRun')
+    Assert-SyncTest (![IO.File]::Exists("$repo/$added")) 'Export preview wrote a file.'
+    Assert-SyncTest (![IO.Directory]::Exists("$repo/backups")) 'Preview created a backup.'
+    Invoke-SyncTest $export @('-Apply', '-SkillName', 'xmu-mail')
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/rules/README.md") -ceq $initialRule) 'Unrequested rule export.'
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/memories/global/profile.md") -ceq $initialMemory) 'Unrequested memory export.'
+    Set-SyncFixture "$fakeHome/$mail" 'JOPLIN_TOKEN=synthetic-test-value'
+    Invoke-SyncTest $export @('-Apply') -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/$brief") -ceq $initialBrief) 'Partial export or preview wrote files.'
+    Assert-SyncTest ([IO.File]::Exists("$repo/$obsolete")) 'File deleted before preflight passed.'
+    Set-SyncFixture "$fakeHome/$mail" $initialMail
+    Invoke-SyncTest $export @('-Apply')
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/.stignore") -ceq 'existing local change') 'Changed an unrelated file.'
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/$added") -ceq 'new reference') 'Missing new reference.'
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/$brief") -ceq 'new brief') 'Missing exported change.'
+    Assert-SyncTest (![IO.File]::Exists("$repo/$obsolete")) 'Obsolete file not removed.'
+    Assert-SyncTest (![IO.File]::Exists("$repo/$machine")) 'Machine-local rule exported.'
+    Assert-SyncTest (![IO.File]::Exists("$repo/rules/local/custom.md")) 'Local-only rule exported.'
+    Assert-SyncTest (![IO.Directory]::Exists("$repo/skills/unmanaged")) 'Unmanaged skill exported.'
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/rules/only-in-repo.md") -ceq 'keep this rule') 'Deleted unrelated rule.'
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/$($ignored[1])") -ceq 'repo-only') 'Repo cache overwritten.'
+    Assert-SyncBackup $repo $brief $initialBrief
+    Assert-SyncBackup $repo $obsolete $initialObsolete
+    Assert-SyncBackup $repo 'rules/README.md' $initialRule
+    Assert-SyncBackup $repo 'memories/global/profile.md' $initialMemory
+
+    $mailOnly = @('-Apply', '-SkillName', 'xmu-mail')
+    $draft = 'skills/xmu-mail/draft.md'
+    Set-SyncFixture "$repo/$draft" 'untracked'
+    Set-SyncFixture "$fakeHome/$draft" 'incoming'
+    Invoke-SyncTest $export $mailOnly -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/$draft") -ceq 'untracked') 'Untracked work overwritten.'
+    Remove-Item -LiteralPath "$repo/$draft", "$fakeHome/$draft"
+    Remove-Item -LiteralPath "$repo/$mail"
+    Invoke-SyncTest $export $mailOnly -ExpectFailure
+    Assert-SyncTest (![IO.File]::Exists("$repo/$mail")) 'Undid a local deletion.'
+    Set-SyncFixture "$repo/$mail" 'work in progress'
+    Invoke-SyncTest $export $mailOnly -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/$mail") -ceq 'work in progress') 'Unstaged work overwritten.'
+    & git -C $repo add -- $mail
+    if ($LASTEXITCODE -ne 0) { throw 'Could not stage test fixture.' }
+    Invoke-SyncTest $export $mailOnly -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$repo/$mail") -ceq 'work in progress') 'Staged work overwritten.'
+
+    # Rewrite the dummy upstream to the temporary clone. No network protocol
+    # is allowed. Use the existing commit, without creating a test commit.
+    $env:GIT_CONFIG_COUNT = '1'
+    $env:GIT_CONFIG_KEY_0 = "url.$(([uri]::new($repo)).AbsoluteUri).insteadOf"
+    $env:GIT_CONFIG_VALUE_0 = 'https://github.com/example/fixture.git'
+    $commit = & git -C $repo rev-parse HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve fixture commit.' }
+    $external = @"
+[[skill]]
+name = "get-review-theme"
+install_name = "fixture"
+mode = "external"
+source_repo = "example/fixture"
+source_ref = "$commit"
+source_path = "skills/get-review-theme"
+"@
+    $file = "$fakeHome/skills/fixture/SKILL.md"
+    Set-SyncFixture $file 'working external version'
+    $refresh = @('-Apply', '-RefreshExternal', '-SkillName', 'get-review-theme')
+    foreach ($invalid in 'skills/absent','skills/stata-runner','../outside') {
+        Set-SyncFixture "$repo/skills-manifest.toml" ($external.Replace('skills/get-review-theme',$invalid))
+        Invoke-SyncTest install $refresh -ExpectFailure
+        Assert-SyncTest ([IO.File]::ReadAllText($file) -ceq 'working external version') 'Failed refresh lost existing skill.'
+    }
+    Set-SyncFixture "$repo/skills-manifest.toml" $external
+    Invoke-SyncTest install $refresh
+    Assert-SyncTest ([IO.File]::ReadAllText($file) -ceq [IO.File]::ReadAllText("$repo/skills/get-review-theme/SKILL.md")) 'External checkout differs.'
+    Assert-SyncBackup $fakeHome 'skills/fixture/SKILL.md' 'working external version'
+    Write-Output 'Sync integration tests passed.'
+} finally {
+    foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
+    $actual = (Resolve-Path -LiteralPath $temp).ProviderPath
+    if ($actual -ne $temp -or (Split-Path -Leaf $actual) -notlike 'kit-sync-test-*') {
+        throw "Unexpected test directory $actual"
+    }
+    Remove-Item -LiteralPath $actual -Recurse -Force
+}

@@ -17,18 +17,20 @@ scripts/              Install, export, validation, and mirror helpers.
 
 ## Install On A Computer
 
-Clone this repository to a stable local path. Preview first, then write only after review:
+Clone this repository to a stable local path. Use PowerShell 7 (`pwsh`). Both scripts default to a read-only preview. Review the per-file additions, changes and deletions before applying.
 
 ```powershell
 .\scripts\install.ps1 -DryRun
 .\scripts\install.ps1 -Apply
 ```
 
-Use `-Apply -RefreshExternal` only when deliberately reinstalling a pinned external skill. The installer copies only manifest-declared managed skills and never deletes unknown local skills.
+Use `-SkillName xmu-mail` on either command to limit its scope. A named run skips rules and memories. A full run merges portable rules and global memory, keeping destination-only files. Keep machine settings in `rules/machine-environment.md`, `rules/local/` or `memories/local/` on the machine. These paths are excluded in both directions.
+
+Use `-SkipExternal` for an offline install. Existing external skills are left in place unless you specify `-RefreshExternal`. Preview lists the upstream ref without downloading it or certifying the installed version. Apply fetches and checks external sources before changing any target. Archived and unknown skills are left alone.
 
 ## Capture Local Changes
 
-Export only allowlisted managed skills, rules, and global memory. The export script checks for secrets, credentials, local caches, databases, and hard-coded user paths before copying:
+The export script reads only exportable managed skills, portable rules and global memory. It requires Git for changes and refuses to overwrite staged, modified, deleted, untracked or ignored files reported by Git at the affected paths. Resolve any conflicts first or narrow the selection. Preview makes no changes for `git diff` to show.
 
 ```powershell
 .\scripts\backup-from-codex.ps1 -DryRun
@@ -37,7 +39,11 @@ git status
 git diff
 ```
 
-Review and commit intentionally. The scripts never commit or push automatically.
+Both scripts mirror the eligible files **inside each selected skill**. Deleting a source file can therefore remove its counterpart. A missing installed skill is skipped during export. A present but incomplete skill without a nonempty `SKILL.md` stops the run. Caches, temporary files and generated directories such as `__pycache__`, `.tmp` and `outputs` are excluded in both directions. A portability scan screens the remaining source files before writing.
+
+Apply recalculates the plan, stages incoming files and verifies SHA-256 hashes. Copies of replaced or removed files stay under `backups/personal-kit/<run-id>/` in the destination root (Codex home for installation, repository for export). Paths there match the originals. On a write failure the script attempts to restore completed changes, leaving concurrent edits alone. Inspect any recovery warnings and review the final diff. The scripts never commit or push.
+
+Run `pwsh -NoProfile -File ./scripts/test-sync.ps1` with PowerShell 7.3+ and Git to exercise both directions in a disposable local clone with a mock Codex home. These tests use local Git transport only.
 
 ## Memory Model
 

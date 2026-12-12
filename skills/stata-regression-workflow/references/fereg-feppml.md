@@ -5,14 +5,13 @@ similarly named Leo Liu package is a separate implementation. See the
 [v0.6.8 release](https://github.com/johannes-schmieder/fereg/releases/tag/v0.6.8),
 [installation guide](https://github.com/johannes-schmieder/fereg/blob/v0.6.8/docs/installation.md)
 and [working paper](https://doi.org/10.3386/w36017). Version 0.6.8 passed local
-installation and synthetic checks on 2026-11-23; use the recorded project
-version for replication. The older 0.6.0 timing baseline below remains historical.
+installation and synthetic checks on 2026-11-23 and 2026-12-12. Use the recorded project version for replication. The older 0.6.0 timing baseline below remains historical.
 
 ## Install and Verify
 
 Start a fresh Stata session, especially on Windows where a loaded plugin may
 prevent replacement. Check `which fereg` and `which feppml` before reinstalling.
-If installation is needed and authorized, run:
+Record the versions actually reported on the current machine. Historical results below describe specific environments. Keep an existing project version unless an upgrade is requested. For an authorized installation of the pinned release, run
 
 ```stata
 net install fereg, from("https://raw.githubusercontent.com/johannes-schmieder/fereg/v0.6.8/") replace
@@ -61,6 +60,12 @@ feppml y_count  x1 x2 x3, absorb(firm industry_year) vce(cluster firm)
   `threads(#)` explicitly to the new commands for comparable timings. Log
   versions, thread settings, and the solver/convergence messages.
 
+## Windows validation on 2026-12-12
+
+On Stata/MP 18 the loaded fereg/feppml ado files and plugin all reported 0.6.8. The Windows plugin SHA-256 matched the author's checksum. The comparison stack was ftools 2.50.0, require 1.4.0, reghdfe 6.14.1 and ppmlhdfe 2.3.4.
+
+A synthetic two-slope panel used firm and year fixed effects with clustering by firm. The sample flags agreed observation by observation. OLS retained 2,000 observations across 200 firms. Both PPML fits converged and retained 1,990 observations across 199 firms after excluding an all-zero firm. Maximum absolute differences across entries of the slope covariance matrices were 9.76e-19 and 3.27e-15, respectively. Recheck other specifications on their own data.
+
 ## Local Validation: 2026-11-23
 
 On Windows Stata/MP 18, both commands and the native plugin report 0.6.8;
@@ -100,8 +105,7 @@ zero-outcome firms. Differences above cover the three slope coefficients.
 `ppmlhdfe` reported a constant and `feppml` absorbed it. The comparison
 does not establish parity for other specifications or predict their speed.
 
-Run [the synthetic benchmark](../scripts/benchmark_fereg.do) from a dedicated
-benchmark output directory with all four commands installed. It writes
+Run [the synthetic benchmark](../scripts/benchmark_fereg.do) under Stata/MP 18 or later in a dedicated local directory with all four commands installed. The script sets the MP processor count. It writes
 `coefficients.csv`, `timings.csv`, and `timing_summary.csv` to the current
 directory, replacing files of those names. Pass the argument `accuracy` to
-recheck the samples, slopes and clustered standard errors without timing.
+skip timing and write only `coefficients.csv`. Check the sample differences in the log and compare slopes and clustered standard errors in the CSV. The completion marker alone does not establish numerical agreement.

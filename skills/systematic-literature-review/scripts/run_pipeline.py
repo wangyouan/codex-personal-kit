@@ -45,7 +45,7 @@ def main() -> int:
     work_dir.mkdir(parents=True, exist_ok=True)
 
     cmd = [
-        sys.executable,
+        sys.executable, "-B", "-X", "utf8",
         str(Path(__file__).parent / "pipeline_runner.py"),
         "--topic",
         args.topic,

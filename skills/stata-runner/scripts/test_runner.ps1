@@ -11,18 +11,20 @@ try {
     $runner = Join-Path $runnerDirectory 'run_stata.ps1'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'run_stata.ps1') -Destination $wrapper
     $standIn = @'
-param([Parameter(Mandatory = $true)][string]$DoFile, [string]$StataExe)
-[pscustomobject]@{ DoFile = $DoFile; StataExe = $StataExe }
+param([Parameter(Mandatory = $true)][string]$DoFile, [string]$StataExe,
+      [string]$WorkingDirectory, [string]$SuccessMarker)
+[pscustomobject]@{ DoFile = $DoFile; StataExe = $StataExe; Work = $WorkingDirectory; Marker = $SuccessMarker }
 '@
     [IO.File]::WriteAllText($runner, $standIn)
     $doFile = Join-Path $temporaryRoot 'project with spaces/analysis.do'
     $executable = Join-Path $temporaryRoot 'Stata with spaces/StataMP-64.exe'
-    $result = & $wrapper -DoFile $doFile -StataExe $executable
-    if ($result.DoFile -ne $doFile -or $result.StataExe -ne $executable) {
+    $result = & $wrapper -DoFile $doFile -StataExe $executable -WorkingDirectory $temporaryRoot -SuccessMarker 'DONE'
+    if ($result.DoFile -ne $doFile -or $result.StataExe -ne $executable -or
+        $result.Work -ne $temporaryRoot -or $result.Marker -cne 'DONE') {
         throw 'Compatibility runner did not preserve explicit parameters.'
     }
     $result = & $wrapper -DoFile $doFile
-    if ($result.DoFile -ne $doFile -or $result.StataExe) {
+    if ($result.DoFile -ne $doFile -or $result.StataExe -or $result.Work -or $result.Marker) {
         throw 'Compatibility runner changed omitted optional parameters.'
     }
     Remove-Item -LiteralPath $runner

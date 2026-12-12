@@ -34,6 +34,10 @@ metadata:
 
 # Systematic Literature Review
 
+## Runtime for local scripts
+
+On Windows use the project interpreter (Anaconda `codex` here). In the Bash examples, `python` and `python3` stand for that interpreter. For PowerShell use `& $env:CODEX_PYTHON -B -X utf8 (Join-Path $skillRoot 'scripts/run_pipeline.py') --help` or `conda run -n codex python -B -X utf8` followed by the absolute script path and its arguments. Resolve scripts from the selected skill directory. Run them from the local project workspace. Alignment uses the sibling `check-review-alignment` directory.
+
 ## Select the requested mode first
 
 - `scope`: extract a topic, keywords and core question from supplied material. Read [scope mode](references/scope-mode.md), deliver the structured result and stop.
@@ -326,7 +330,7 @@ output_path = Path("/tmp/results.json")
 - ✅ 使用环境变量 `SYSTEMATIC_LITERATURE_REVIEW_SCRIPTS_DIR` 获取临时脚本目录
 
 ## 环境与工具
-- Python 3.9+，依赖安装：`pip install -r requirements.txt`
+- 先在所选解释器中核对 `requirements.txt`。需要并获准安装时，用该解释器的 `-m pip install -r` 指向本技能的依赖文件。
 - LaTeX（含 xelatex/bibtex）、pandoc
 - 至少一个搜索类 MCP 工具或 OpenAlex API 可用
 - 关键脚本：

@@ -4,9 +4,9 @@ This repository is the editable source of truth for portable Codex skills, rules
 
 ## Daily Workflow
 
-On a new computer, clone this repository, run `scripts/install.ps1 -DryRun`, review the proposed actions, and then run `scripts/install.ps1 -Apply`. On an existing computer, first use `git pull --ff-only`.
+On a new computer, clone this repository, run `scripts/install.ps1 -DryRun` in PowerShell 7, review the proposed file changes, and then run `scripts/install.ps1 -Apply`. On an existing computer, check local changes before updating the checkout. External previews are offline and list the intended upstream refs.
 
-To capture intentional local changes to managed skills, rules, or global memory, run `scripts/backup-from-codex.ps1 -DryRun`, review the Git diff, and then run it again with `-Apply`. The scripts never commit or push automatically.
+To capture intentional local changes, review the file list from `scripts/backup-from-codex.ps1 -DryRun`. Run it again with `-Apply` only after resolving conflicts, then inspect `git status` and `git diff`. Use `-SkillName` in either direction to limit the run to named skills and skip rules and memories. See the [sync and recovery instructions](../README.md#capture-local-changes). The scripts never commit or push automatically.
 
 ## Consolidated Entry Points (2026-11-26)
 
@@ -19,11 +19,13 @@ To capture intentional local changes to managed skills, rules, or global memory,
 
 The repository copies these self-maintained skills into `~/.codex/skills`: `econ-fin-writing`, `format-econ-fin-tables`, `stata-regression-workflow`, `stata-runner`, `r-econometrics`, `pyfixest`, `xmu-mail`, `systematic-literature-review`, `check-review-alignment`, `get-review-theme`, `guide-updater`, `joplin-notes`, and `build-conference-latex-slides`.
 
-The repository also manages eight NSFC proposal skills: `nsfc-qc`, `nsfc-ref-alignment`, `nsfc-length-aligner`, `nsfc-abstract`, `nsfc-research-content-writer`, `nsfc-research-foundation-writer`, `nsfc-reviewers`, and `nsfc-justification-writer`.
+`chinese-email-writing` drafts and revises Chinese emails to students and academic contacts. It keeps the sender’s established form of address, explains research choices in plain language and preserves the agreed scope of the next step. Mailbox access and sending require separate instructions. Use `xmu-mail` for authorized XMU mail operations.
+
+The eight NSFC proposal skills are [paused in the manifest](skill-review-2026-12-12.md). Install and export skip them. Their source directories and existing installations remain intact. The affected skills are `nsfc-qc`, `nsfc-ref-alignment`, `nsfc-length-aligner`, `nsfc-abstract`, `nsfc-research-content-writer`, `nsfc-research-foundation-writer`, `nsfc-reviewers`, and `nsfc-justification-writer`.
 
 `auto-mining-did` is an agent-operated workflow for bounded baseline-specification exploration, including industry inclusion, observation start/end windows and outcome definitions. It selects necessary methods for common versus staggered adoption, retains event-study/pretrend evidence and applicable HonestDiD, and runs SA/CS/BJS comparisons when the design or user scope calls for them. Requested component/complement comparisons use compatible source definitions and joint inference. It uses project-specific scripts and established econometric implementations; no standalone regression engine, research dataset or runtime is bundled. Start with `skills/auto-mining-did/assets/trial-brief.md` and verify dependencies on the target computer.
 
-`audio-transcribe-archive` transcribes local recordings with faster-whisper, preserves timestamped transcripts and source hashes, and supports task-authorized archival and proofreading. Each computer needs a compatible Python 3.12 environment, audio dependencies and a local model; GPU use also needs matching CUDA libraries. Use `CODEX_AUDIO_PYTHON`, `--libs` and `--model` for local configuration. Recordings, transcripts, personal case details, model weights and runtime dependencies are not synchronized with the skill.
+`audio-transcribe-archive` transcribes local recordings with faster-whisper, preserves timestamped transcripts and source hashes, and supports task-authorized archival and proofreading. Each computer needs a compatible Python 3.12 environment, audio dependencies and a local model; GPU use also needs matching CUDA libraries. Use `--check-runtime` for the selected interpreter and device. Run `--check` with the local model before transcription. Pass `--libs` only for explicitly selected external packages. Recordings, transcripts, personal case details, model weights and runtime dependencies are not synchronized with the skill.
 
 `amdserver-access` records the user's AMD intranet server connection workflow, verified research-data locations, and project runtime navigation. It uses existing SSH access and includes checks for the expected hostname, transfer destinations, and task authorization. Each computer needs its own authorized private-network route and SSH authentication; the skill does not contain or synchronize keys or credentials. Recorded paths and verification dates are navigation aids and must be rechecked before use.
 
@@ -37,7 +39,7 @@ The repository includes three research skills migrated from the local Claude kit
 
 `format-econ-fin-tables` creates and audits publication-ready regression, descriptive, correlation, variable-definition, difference-test, and robustness tables in LaTeX, editable Word, and Excel. Its core instructions and canonical specification are shared by Claude Code and Codex; the Codex Excel adapter uses the bundled spreadsheet runtime.
 
-The 2026-09-02 external skill review is recorded in `docs/skill-review-2026-09-02.md`. It selectively incorporated Stata silent-failure checks and Python panel-data safeguards into `skills/stata-regression-workflow`, and added AERS-inspired Python result provenance and empirical prose-audit rules to the table and writing skills. `StatsPAI==1.23.0` is installed in the local Anaconda `codex` environment as an optional backend.
+The 2026-09-02 external skill review is recorded in `docs/skill-review-2026-09-02.md`. It selectively incorporated Stata silent-failure checks and Python panel-data safeguards into `skills/stata-regression-workflow`, and added AERS-inspired Python result provenance and empirical prose-audit rules to the table and writing skills. The optional StatsPAI backend was updated to 1.51.0 in Anaconda `codex`. See the [2026-12-12 package checks](package-update-2026-12-12.md).
 
 ## External Skills
 
@@ -63,9 +65,10 @@ the manifest declares the dependency and local identity configuration. Startup
 and live Apple company/10-K metadata checks passed on 2026-10-02. Restart Codex
 after registering the MCP if tools are not yet visible in the current session.
 
-- Set `STATA_EXE` locally only when `stata-runner` cannot discover Stata automatically.
+- For Python skills use the project interpreter. On this Windows setup `CODEX_PYTHON` points to Anaconda `codex`. Verify it with `& $env:CODEX_PYTHON -B -X utf8 -c "import sys; print(sys.executable, sys.version)"` or use `conda run -n codex python -B -X utf8`. Keep machine paths out of the shared kit.
+- Set `STATA_EXE` locally to select a specific Stata installation. The canonical `stata-regression-workflow` runner accepts `-WorkingDirectory` and an optional `-SuccessMarker`. The `stata-runner` alias forwards both.
 - Detect Rscript or set `RSCRIPT_EXE` locally for R methods; keep project `renv` libraries local.
-- Recreate the isolated PyFixest environment and run its synthetic checks; the skill files alone do not install Python packages.
+- Run the PyFixest synthetic checks in the selected environment. Existing 0.60.0 installations use the legacy IV formula. Use the separate 0.70.1 environment for new work. Keep pandas 2.2.3 in the WRDS 3.5.0 environment.
 - Create the XMU mailbox credential locally with `skills/xmu-mail/scripts/xmu-mail.ps1 save-credential`.
 - Keep Joplin token and MCP configuration local. Never commit token files or `.env` files.
 - Codex authentication, logs, sessions, caches, SQLite databases, and local memories stay on each computer.

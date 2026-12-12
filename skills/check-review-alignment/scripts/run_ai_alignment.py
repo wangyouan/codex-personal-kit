@@ -80,7 +80,7 @@ def build_ai_input(
         tex_path,
         citation_commands=config.get("citation_commands", []),
     )
-    bib_entries = parse_bib_file(bib_path)
+    bib_entries = parse_bib_file(bib_path, warnings)
 
     raw_skill_info = (config.get("skill_info", {}) or {}) if isinstance(config, dict) else {}
     skill_info: Dict[str, Any] = {}
@@ -101,6 +101,9 @@ def build_ai_input(
         if not entry:
             papers[key] = {"bibkey": key, "missing_in_bib": True}
             missing_in_bib_keys.append(key)
+            continue
+        if "_parse_error" in entry:
+            papers[key] = {"bibkey": key, "missing_in_bib": False, "parse_error": entry["_parse_error"]}
             continue
 
         paper: Dict[str, Any] = {
@@ -213,8 +216,8 @@ def render_outputs(tex_path: Path, bib_path: Path, config: dict) -> Dict[str, An
 
     if overwrite or not pdf_path.exists():
         proc_pdf = subprocess.run(
-            [python_executable(), str(compile_script), str(tex_path), str(pdf_path)],
-            text=True,
+            [python_executable(), "-B", "-X", "utf8", str(compile_script), str(tex_path), str(pdf_path)],
+            encoding="utf-8",
             capture_output=True,
             cwd=tex_path.parent,
         )
@@ -232,8 +235,8 @@ def render_outputs(tex_path: Path, bib_path: Path, config: dict) -> Dict[str, An
 
     if overwrite or not docx_path.exists():
         proc_docx = subprocess.run(
-            [python_executable(), str(word_script), str(tex_path), str(bib_path), str(docx_path)],
-            text=True,
+            [python_executable(), "-B", "-X", "utf8", str(word_script), str(tex_path), str(bib_path), str(docx_path)],
+            encoding="utf-8",
             capture_output=True,
             cwd=tex_path.parent,
         )
@@ -292,6 +295,8 @@ def main() -> int:
 
     if do_prepare:
         payload = build_ai_input(work_dir, tex_path, bib_path, config=config)
+        if payload["warnings"]:
+            print(f"⚠️  有 {len(payload['warnings'])} 条警告，请先核对输出中的 warnings。")
         out_path = intermediate_dir / "ai_alignment_input.json"
         out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"✅ 已生成: {out_path}")

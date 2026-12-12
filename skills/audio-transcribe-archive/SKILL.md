@@ -1,6 +1,6 @@
 ---
 name: audio-transcribe-archive
-description: Transcribe local meeting or interview recordings and archive them in the appropriate student or project folder. Use for 录音转录、面谈转录、录音归档、转录校对 and extracting topics from recordings. Reuses the verified Windows faster-whisper environment and preserves timestamped source evidence.
+description: Transcribe local meeting or interview recordings and archive them in the appropriate student or project folder. Use for 录音转录、面谈转录、录音归档、转录校对 and extracting topics from recordings. Checks the selected local faster-whisper environment and preserves timestamped source evidence.
 ---
 
 # 录音转录与归档
@@ -11,28 +11,29 @@ description: Transcribe local meeting or interview recordings and archive them i
 
 使用最新 pwsh，并明确指定兼容的 Python 3.12 解释器，优先使用 Anaconda `codex` 环境；不要假定系统默认 `python` 的版本及依赖匹配。也可以通过 `CODEX_AUDIO_PYTHON` 指向本机已核验的解释器，或复用已有的 Codex Python 3.12 运行时。每台电脑分别运行依赖检查。
 
-先运行本技能 `scripts/transcribe.py --check`，验证依赖、模型文件和 CUDA。脚本默认复用：
+在本地工作目录用 `--check-runtime` 单独核对组件导入和设备。转录前用 `--check` 额外检查模型必需文件是否存在且非空。两项检查都不加载模型，不代表实际转录成功。
 
-- 依赖：当前用户临时目录下的 `lv-audio-libs`
-- 模型：当前用户临时目录下的 `lv-whisper-turbo`
+- 默认使用所选环境内的依赖，见[已测版本](requirements.txt)。Windows 的 CUDA 12 补充包见[可选依赖](requirements-cuda12-windows.txt)。脚本仅在当前进程加载相应 DLL。若要复用已核验的旧目录（例如 `lv-audio-libs`），显式传入 `--libs`，避免残留文件覆盖当前环境。
+- 模型默认放在当前用户临时目录下的 `lv-whisper-turbo`。
 
 支持 `--libs`、`--model` 覆盖路径。临时目录可能被清理；缺失时明确报告，不要因默认环境没有 whisper/torch 就断言无法转录。权限错误与缺包分开处理，遵循工具权限流程。确需重建时，在 Python 3.12 环境安装 faster-whisper 及其兼容依赖，下载 CTranslate2 格式 large-v3-turbo；先检查已有缓存，不静默下载大模型。不得使用未完整下载的模型。
 
 ```powershell
-$audioPython = $env:CODEX_AUDIO_PYTHON
+$audioPython = $env:CODEX_AUDIO_PYTHON ?? $env:CODEX_PYTHON
 if (-not $audioPython) {
     $audioPython = Join-Path $env:USERPROFILE 'anaconda3/envs/codex/python.exe'
 }
 if (-not (Test-Path -LiteralPath $audioPython)) {
     throw '请通过 CODEX_AUDIO_PYTHON 指定已核验的 Python 3.12 解释器。'
 }
-$audioScript = Join-Path $env:USERPROFILE '.codex/skills/audio-transcribe-archive/scripts/transcribe.py'
-& $audioPython $audioScript --check
+$audioScript = Join-Path $skillRoot 'scripts/transcribe.py'
+$options = @('--device', 'cuda')  # CPU 模式在此改为 cpu。自定义 --libs、--model 也在此追加。
+& $audioPython -B -X utf8 $audioScript @options --check
 if ($LASTEXITCODE -ne 0) { throw '音频环境检查未通过，请先处理报告的问题。' }
-& $audioPython $audioScript --input '<录音绝对路径.MP3>' --output-dir '<个人目录>/02_沟通记录/面谈_YYYYMMDD' --prompt '双方讨论公司金融。请使用简体中文。'
+& $audioPython -B -X utf8 $audioScript @options --input $recording --output-dir $localOutput
 ```
 
-每个录音运行一次。默认 CUDA/float16；无可用 GPU 时可明确改用 `--device cpu`（int8，较慢）。提示词只放已知姓名和术语，不暗示预期结论。脚本复制原音频、校验哈希，生成每个录音独立的来源记录、带时间戳 TXT 和 JSON，最后生成完成标记。已完成任务不会被重跑覆盖；半成品存在时停止，另建输出目录或查明原因后处理，不能把半成品当完成。
+`$skillRoot` 指向技能目录，`$recording` 为源录音，`$localOutput` 为本地任务输出目录。按授权范围另行归档，不把临时文件直接写入 OneDrive。每个录音运行一次。默认 CUDA/float16；无可用 GPU 时可明确改用 `--device cpu`（int8，较慢）。提示词只放已知姓名和术语，不暗示预期结论。脚本复制原音频、校验哈希，生成每个录音独立的来源记录、带时间戳 TXT 和 JSON，最后生成完成标记。已完成任务不会被重跑覆盖；半成品存在时停止，另建输出目录或查明原因后处理，不能把半成品当完成。
 
 ## 校对与归档
 

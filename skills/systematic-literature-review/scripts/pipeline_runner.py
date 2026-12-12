@@ -223,7 +223,7 @@ class PipelineRunner:
 
     def _run_script(self, script_name: str, args: List[str]) -> bool:
         script_path = Path(__file__).parent / script_name
-        cmd = [sys.executable, str(script_path)] + args
+        cmd = [sys.executable, "-B", "-X", "utf8", str(script_path)] + args
         # 固定 cwd 到 work_dir：避免相对路径输出散落到启动目录，影响 resume 与产物隔离
         proc = subprocess.run(cmd, cwd=self.work_dir)
         if proc.returncode == 0:
@@ -237,9 +237,9 @@ class PipelineRunner:
     def _run_script_capture_output(self, script_name: str, args: List[str]) -> tuple[bool, str]:
         """运行脚本并捕获 stdout 输出，返回 (成功状态, 输出文本)"""
         script_path = Path(__file__).parent / script_name
-        cmd = [sys.executable, str(script_path)] + args
+        cmd = [sys.executable, "-B", "-X", "utf8", str(script_path)] + args
         try:
-            result = subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=self.work_dir)
+            result = subprocess.run(cmd, check=True, capture_output=True, encoding="utf-8", cwd=self.work_dir)
             return True, result.stdout
         except subprocess.CalledProcessError as e:
             stdout = e.stdout or ""
@@ -886,9 +886,9 @@ class PipelineRunner:
         try:
             organize_script = Path(__file__).parent / "organize_run_dir.py"
             result = subprocess.run(
-                [sys.executable, str(organize_script), "--work-dir", str(self.work_dir), "--apply"],
+                [sys.executable, "-B", "-X", "utf8", str(organize_script), "--work-dir", str(self.work_dir), "--apply"],
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
             )
             if result.returncode == 0:
                 if "no moves needed" in result.stdout:

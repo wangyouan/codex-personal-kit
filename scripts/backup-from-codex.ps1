@@ -1,37 +1,37 @@
+#Requires -Version 7.0
 param(
-    [string]$CodexHome = (Join-Path $env:USERPROFILE ".codex"),
+    [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [ValidateNotNullOrEmpty()][string[]]$SkillName
 )
 
-$ErrorActionPreference = "Stop"
-$RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-. (Join-Path $PSScriptRoot "manifest.ps1")
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'sync.ps1')
+if ($Apply -and $DryRun) { throw 'Use either -Apply or -DryRun, not both.' }
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$CodexHome = Resolve-PersonalKitHome $CodexHome $repoRoot
+$manifest = @(Select-PersonalKitSkill $repoRoot $SkillName)
+if (!$Apply) { Write-Host 'Export preview (pass -Apply to write)' }
 
-if ($Apply -and $DryRun) { throw "Use either -Apply or -DryRun, not both." }
-$isApply = $Apply -and -not $DryRun
-$manifest = Get-PersonalKitManifest -Path (Join-Path $RepoRoot "skills-manifest.toml")
-$portableCheck = Join-Path $PSScriptRoot "assert-portable-content.ps1"
-
-function Export-Tree {
-    param([string]$Source, [string]$Destination, [string]$Label)
-    if (-not (Test-Path -LiteralPath $Source)) { Write-Host "[missing] $Label"; return }
-    Write-Host "[export] ${Label}: $Source -> $Destination"
-    if (-not $isApply) { return }
-    & $portableCheck -Path $Source
-    if ($LASTEXITCODE -ne 0) { throw "Portable-content check failed: $Label" }
-    if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Destination) | Out-Null
-    Copy-Item -LiteralPath $Source -Destination $Destination -Recurse -Force
-}
-
-if ($isApply) {
-    Write-Host "Export mode: apply"
-} else {
-    Write-Host "Export mode: preview (pass -Apply to write)"
-}
-foreach ($entry in $manifest | Where-Object { $_.mode -eq "vendor" -and $_.exportable }) {
-    Export-Tree -Source (Join-Path (Join-Path $CodexHome "skills") $entry.install_name) -Destination (Join-Path $RepoRoot $entry.source_path) -Label $entry.name
-}
-Export-Tree -Source (Join-Path $CodexHome "rules") -Destination (Join-Path $RepoRoot "rules") -Label "rules"
-Export-Tree -Source (Join-Path $CodexHome "memories\\global") -Destination (Join-Path $RepoRoot "memories\\global") -Label "memories/global"
+$changes = @(
+    foreach ($entry in $manifest) {
+        if ($entry.mode -ne 'vendor' -or $entry.exportable -ne $true) {
+            if ($SkillName) { throw "Not exportable: $($entry.name)" }
+            continue
+        }
+        $source = Join-Path $CodexHome "skills/$($entry.install_name)"
+        if (!(Test-Path -LiteralPath $source)) {
+            Write-Host "[missing] $($entry.name) (skipped)"
+            continue
+        }
+        Get-PersonalKitChanges -Source $source -Root $repoRoot -Relative $entry.source_path
+    }
+    if (!$SkillName) {
+        foreach ($relative in 'rules','memories/global') {
+            $source = Join-Path $CodexHome $relative
+            Get-PersonalKitChanges -Source $source -Root $repoRoot -Relative $relative -Merge
+        }
+    }
+)
+Invoke-PersonalKitChanges -Root $repoRoot -Changes $changes -Export -Apply:$Apply

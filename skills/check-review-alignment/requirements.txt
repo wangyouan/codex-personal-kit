@@ -1,0 +1,5 @@
+# Optional for BibTeX macro resolution and local PDF excerpts.
+PyYAML==6.0.4
+bibtexparser==2.1.0
+pdfplumber==0.11.11
+pypdf==7.3.1

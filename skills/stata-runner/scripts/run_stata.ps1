@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$DoFile,
-    [string]$StataExe
+    [string]$StataExe,
+    [ValidateNotNullOrEmpty()][string]$WorkingDirectory = '.',
+    [ValidateNotNullOrEmpty()][string]$SuccessMarker
 )
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $PSScriptRoot '../../stata-regression-workflow/scripts/run_stata.ps1'

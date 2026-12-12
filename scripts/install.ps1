@@ -1,114 +1,109 @@
+#Requires -Version 7.0
 param(
-    [string]$CodexHome = (Join-Path $env:USERPROFILE ".codex"),
+    [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun,
     [switch]$SkipExternal,
     [switch]$RefreshExternal,
-    [string[]]$SkillName
+    [ValidateNotNullOrEmpty()][string[]]$SkillName
 )
 
-$ErrorActionPreference = "Stop"
-$RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-. (Join-Path $PSScriptRoot "manifest.ps1")
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'sync.ps1')
+if ($Apply -and $DryRun) { throw 'Use either -Apply or -DryRun, not both.' }
+if ($SkipExternal -and $RefreshExternal) { throw 'Use either -SkipExternal or -RefreshExternal.' }
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$CodexHome = Resolve-PersonalKitHome $CodexHome $repoRoot
+$manifest = @(Select-PersonalKitSkill $repoRoot $SkillName)
+if (!$Apply) { Write-Host 'Install preview (pass -Apply to write)' }
 
-if ($Apply -and $DryRun) { throw "Use either -Apply or -DryRun, not both." }
-if ($RefreshExternal -and -not $Apply) { throw "-RefreshExternal requires -Apply." }
-$isApply = $Apply -and -not $DryRun
-$manifest = Get-PersonalKitManifest -Path (Join-Path $RepoRoot "skills-manifest.toml")
-if ($SkillName) {
-    $unknown = $SkillName | Where-Object { $_ -notin $manifest.name }
-    if ($unknown) { throw "Unknown skill name(s): $($unknown -join ', ')" }
-    $manifest = $manifest | Where-Object { $_.name -in $SkillName }
-}
-$backupRoot = Join-Path $CodexHome ("backups\\personal-kit\\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
-
-function Backup-Target {
-    param([string]$Target)
-    if (-not (Test-Path -LiteralPath $Target)) { return }
-    $name = Split-Path -Leaf $Target
-    $backup = Join-Path $backupRoot $name
-    New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
-    Copy-Item -LiteralPath $Target -Destination $backup -Recurse -Force
-    Write-Host "  backed up existing skill to $backup"
-}
-
-function Sync-VendorSkill {
-    param($Entry)
-    $source = Join-Path $RepoRoot $Entry.source_path
-    $target = Join-Path (Join-Path $CodexHome "skills") $Entry.install_name
-    if (-not (Test-Path -LiteralPath $source)) { throw "Vendor source missing: $source" }
-    $sourceHash = Get-PersonalKitTreeHash -Path $source
-    $targetHash = Get-PersonalKitTreeHash -Path $target
-    if ($sourceHash -eq $targetHash) {
-        Write-Host "[unchanged] $($Entry.name)"
-        return
+function Get-PersonalKitCheckout {
+    param($Entry, [string]$Directory)
+    Assert-PersonalKitGitEnvironment
+    $url = "https://github.com/$($Entry.source_repo).git"
+    $checkout = Join-Path $Directory $Entry.install_name
+    & git clone --quiet --filter=blob:none --no-checkout -- $url $checkout
+    if ($LASTEXITCODE -ne 0) { throw "Could not clone $url" }
+    & git -C $checkout fetch --quiet --depth 1 origin $Entry.source_ref
+    if ($LASTEXITCODE -ne 0) { throw "Could not fetch $($Entry.source_ref) for $url" }
+    & git -C $checkout checkout --quiet --detach FETCH_HEAD
+    if ($LASTEXITCODE -ne 0) { throw "Could not check out $($Entry.source_ref) for $url" }
+    $commit = & git -C $checkout rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0 -or !$commit -or
+        ($Entry.source_ref -match '^[0-9a-f]{40}$' -and $commit -ne $Entry.source_ref)) {
+        throw "Could not verify checkout of $url"
     }
-    $verb = if ($null -eq $targetHash) { "install" } else { "update" }
-    Write-Host "[$verb] $($Entry.name) -> $target"
-    if (-not $isApply) { return }
-    if (Test-Path -LiteralPath $target) {
-        Backup-Target -Target $target
-        Remove-Item -LiteralPath $target -Recurse -Force
+    $source = [IO.Path]::GetFullPath((Join-Path $checkout $Entry.source_path))
+    $skillFile = Join-Path $source 'SKILL.md'
+    Assert-PersonalKitPath $skillFile
+    # Check identity without requiring an upstream skill to use our metadata schema.
+    $header = (Get-Content -LiteralPath $skillFile -Raw -Force) -split '(?m)^---\s*$', 3
+    if ($header.Count -lt 3 -or $header[0].Trim() -or
+        $header[1] -notmatch '(?m)^name:\s*["'']?([\w.-]+)["'']?\s*$' -or $Matches[1] -cne $Entry.name) {
+        throw "Unexpected skill identity for $($Entry.name) in $skillFile"
     }
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
-    Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
+    Write-Host "[fetched] $($Entry.name) $commit"
+    return $source
 }
 
-function Install-ExternalSkill {
-    param($Entry)
-    $target = Join-Path (Join-Path $CodexHome "skills") $Entry.install_name
-    if ((Test-Path -LiteralPath $target) -and -not $RefreshExternal) {
-        Write-Host "[present] $($Entry.name) (use -Apply -RefreshExternal to reinstall its pinned ref)"
-        return
-    }
-    Write-Host "[external] $($Entry.name) from $($Entry.source_repo)@$($Entry.source_ref)"
-    if (-not $isApply -or $SkipExternal) { return }
-    if (Test-Path -LiteralPath $target) {
-        Backup-Target -Target $target
-        Remove-Item -LiteralPath $target -Recurse -Force
-    }
-    $git = Get-Command git -ErrorAction Stop
-    $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("personal-kit-" + [guid]::NewGuid().ToString("N"))
-    $checkout = Join-Path $temporaryRoot "repo"
-    try {
-        New-Item -ItemType Directory -Force -Path $temporaryRoot | Out-Null
-        & $git.Source clone --filter=blob:none --no-checkout ("https://github.com/" + $Entry.source_repo + ".git") $checkout
-        if ($LASTEXITCODE -ne 0) { throw "Could not clone $($Entry.source_repo)" }
-        & $git.Source -C $checkout fetch --depth 1 origin $Entry.source_ref
-        if ($LASTEXITCODE -ne 0) { throw "Could not fetch pinned ref $($Entry.source_ref) for $($Entry.name)" }
-        & $git.Source -C $checkout checkout --detach FETCH_HEAD
-        if ($LASTEXITCODE -ne 0) { throw "Could not check out pinned ref for $($Entry.name)" }
-        $source = Join-Path $checkout $Entry.source_path
-        if (-not (Test-Path -LiteralPath (Join-Path $source "SKILL.md"))) { throw "Pinned source does not contain SKILL.md: $source" }
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
-        Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
-    } finally {
-        if (Test-Path -LiteralPath $temporaryRoot) { Remove-Item -LiteralPath $temporaryRoot -Recurse -Force }
-    }
-}
-
-Write-Host "Codex Personal Kit: $RepoRoot"
-if ($isApply) {
-    Write-Host "Mode: apply"
-    New-Item -ItemType Directory -Force -Path (Join-Path $CodexHome "skills") | Out-Null
-} else {
-    Write-Host "Mode: preview (pass -Apply to write)"
-}
-
-foreach ($entry in $manifest | Where-Object mode -eq "vendor") { Sync-VendorSkill -Entry $entry }
-foreach ($entry in $manifest | Where-Object mode -eq "external") { Install-ExternalSkill -Entry $entry }
-foreach ($entry in $manifest | Where-Object mode -eq "archive") { Write-Host "[archive] $($entry.name) is not installed" }
-
-foreach ($relativePath in @("rules", "memories\\global")) {
-    $source = Join-Path $RepoRoot $relativePath
-    $target = Join-Path $CodexHome $relativePath
-    Write-Host "[sync] $relativePath -> $target"
-    if ($isApply -and (Test-Path -LiteralPath $source)) {
-        New-Item -ItemType Directory -Force -Path $target | Out-Null
-        Copy-Item -Path (Join-Path $source "*") -Destination $target -Recurse -Force
+$downloadRoot = $null
+try {
+    $changes = @(
+        foreach ($entry in $manifest) {
+            $relative = "skills/$($entry.install_name)"
+            if ($entry.mode -eq 'archive') {
+                Write-Host "[archive] $($entry.name) (skipped)"
+                continue
+            }
+            if ($entry.mode -eq 'external') {
+                if ($SkipExternal) { continue }
+                $target = Join-Path $CodexHome $relative
+                Assert-PersonalKitPath $target
+                if ((Test-Path -LiteralPath $target) -and !$RefreshExternal) {
+                    $skillFile = Join-Path $target 'SKILL.md'
+                    Assert-PersonalKitPath $skillFile
+                    if (![IO.File]::Exists($skillFile) -or !(Get-Item -LiteralPath $skillFile -Force).Length) {
+                        throw "Incomplete external skill: $target. Inspect it before using -RefreshExternal."
+                    }
+                    Write-Host "[present] $($entry.name) (installed ref unverified)"
+                    continue
+                }
+                Write-Host "[external] $($entry.name) from $($entry.source_repo)@$($entry.source_ref)"
+                if (!$Apply) {
+                    Write-Host '  Offline preview. Exact file changes require fetching the source.'
+                    continue
+                }
+                if (!$downloadRoot) {
+                    $folder = 'personal-kit-' + [guid]::NewGuid().ToString('N')
+                    $downloadRoot = Join-Path ([IO.Path]::GetTempPath()) $folder
+                    [void][IO.Directory]::CreateDirectory($downloadRoot)
+                }
+                $source = Get-PersonalKitCheckout $entry $downloadRoot
+            } else {
+                $source = Join-Path $repoRoot $entry.source_path
+            }
+            Get-PersonalKitChanges -Source $source -Root $CodexHome -Relative $relative
+        }
+        if (!$SkillName) {
+            foreach ($relative in 'rules','memories/global') {
+                $source = Join-Path $repoRoot $relative
+                Get-PersonalKitChanges -Source $source -Root $CodexHome -Relative $relative -Merge
+            }
+        }
+    )
+    Invoke-PersonalKitChanges -Root $CodexHome -Changes $changes -Apply:$Apply
+} finally {
+    if ($downloadRoot -and [IO.Directory]::Exists($downloadRoot)) {
+        Assert-PersonalKitPath $downloadRoot
+        $resolved = (Resolve-Path -LiteralPath $downloadRoot).ProviderPath
+        if ($resolved -ne (Join-Path ([IO.Path]::GetTempPath()) $folder)) { throw "Unexpected download path: $resolved" }
+        Remove-Item -LiteralPath $resolved -Recurse -Force
     }
 }
 
-if ($isApply) { New-Item -ItemType Directory -Force -Path (Join-Path $CodexHome "memories\\local") | Out-Null }
-Write-Host "Post-install reminders:"
-foreach ($entry in $manifest | Where-Object { $_.post_install -and $_.post_install -ne "none" }) { Write-Host "- $($entry.name): $($entry.post_install)" }
+foreach ($entry in $manifest) {
+    if ($entry.mode -ne 'archive' -and !($SkipExternal -and $entry.mode -eq 'external') -and
+        $entry.post_install -and $entry.post_install -ne 'none') {
+        Write-Host "- $($entry.name): $($entry.post_install)"
+    }
+}

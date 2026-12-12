@@ -2,6 +2,7 @@
 
 import importlib.metadata
 import json
+import sys
 
 import numpy as np
 import pandas as pd
@@ -9,6 +10,11 @@ import pyfixest as pf
 
 
 def main():
+    version = importlib.metadata.version("pyfixest")
+    # Keep the same regressors, instruments and fixed effects in both parsers.
+    iv_formula = ("y_iv ~ x | id + time | endog ~ z" if version == "0.60.0"
+                  else "y_iv ~ x + [endog ~ z] | id + time")
+    print(f"PyFixest {version} on {sys.executable}, IV formula: {iv_formula}", file=sys.stderr)
     rng = np.random.default_rng(20261002)
     n_units, n_periods = 60, 10
     n = n_units * n_periods
@@ -49,7 +55,7 @@ def main():
     Z = np.column_stack([dummies, df["x"], df["z"]])
     X_hat = Z @ np.linalg.lstsq(Z, X_iv, rcond=None)[0]
     beta_iv = np.linalg.solve(X_hat.T @ X_iv, X_hat.T @ df["y_iv"].to_numpy())
-    iv = pf.feols("y_iv ~ x + [endog ~ z] | id + time", data=df,
+    iv = pf.feols(iv_formula, data=df,
                   vcov={"CRV1": "id"})
     np.testing.assert_allclose(iv.coef().loc["endog"], beta_iv[-1], rtol=1e-7, atol=1e-8)
 
@@ -70,7 +76,8 @@ def main():
             raise AssertionError("Missing model output or invalid p-values")
 
     print(json.dumps({
-        "pyfixest_version": importlib.metadata.version("pyfixest"),
+        "pyfixest_version": version,
+        "iv_formula": iv_formula,
         "synthetic_N": n,
         "fe_coefficient": float(fit.coef().loc["x"]),
         "fe_cluster_se": float(fit.se().loc["x"]),

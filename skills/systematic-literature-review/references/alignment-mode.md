@@ -45,6 +45,10 @@ cd /path/to/check-review-alignment
 python3 scripts/run_ai_alignment.py --work-dir "/path/to/work_dir" --prepare
 ```
 
+Windows PowerShell 可在同一目录使用已配置的 Anaconda `codex` 解释器，例如 `& $env:CODEX_PYTHON -B -X utf8 scripts/run_ai_alignment.py --work-dir $workDir --prepare`。运行前核对解释器路径和工作目录。
+
+先检查输出的 `warnings`。若某条记录含 `parse_error`，先读原始 BibTeX 条目或论文再判断，不能把解析失败认定为缺失引用或据此改稿。
+
 ### 步骤 3：AI 语义核查与优先级分级
 对每条引用（bibkey）进行核查：
 
@@ -162,7 +166,9 @@ python3 scripts/run_ai_alignment.py --work-dir "/path/to/work_dir" --render
 ```
 
 ## 依赖
-- Python 包：`PyYAML`、`bibtexparser`（读取 config/bib）、`pdfplumber` 或 `PyPDF2`（PDF 抽取）。缺少时会降级（不会中断）。
+- 在需要完整解析与 PDF 摘录时，参考[已测依赖版本](../../check-review-alignment/requirements.txt)。基础核查仍可在缺少这些包时运行。
+- `PyYAML` 用于读取配置，缺少时使用默认值。BibTeX 支持 `bibtexparser` 2.x 的 `parse_string` 和旧版 `loads`。2.1.0 可解析简单的 `@string` 引用，未解析的宏、拼接表达式和重复键须核对原文。缺包或解析失败时，内置解析器支持嵌套花括号、双引号、整数和常用月份缩写，跳过注释、前导语和宏定义。
+- PDF 文本依次尝试 `pdfplumber`、`pypdf` 和旧版 `PyPDF2`。请根据各条记录的 `pdf_excerpt` 判断实际拿到了哪些文本。没有摘录时，不要声称已核对 PDF。
 - **AI 功能无需额外依赖**：AI 由 Agent Skills 宿主环境（Claude/Codex）提供；脚本不在本地直接调用 LLM API。
 - 参考目录：当前 `check-review-alignment/references/` 为空（如未来引入更详细的策略/模板，会在该目录补充）。
 

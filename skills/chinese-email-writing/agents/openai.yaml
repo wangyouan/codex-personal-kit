@@ -1,0 +1,4 @@
+interface:
+  display_name: "中文邮件写作"
+  short_description: "按老师本人口吻简洁自然地拟中文邮件，使用适当称呼，避免报告式格式"
+  default_prompt: "请使用 $chinese-email-writing 拟一封简短自然的中文回复邮件。"

@@ -1,11 +1,13 @@
 """Local transcription, immutable source copy and per-recording provenance."""
 import argparse
 import hashlib
+import importlib
 import json
 import os
 from pathlib import Path
 import shutil
 import sys
+import sysconfig
 import tempfile
 from datetime import datetime, timezone
 
@@ -29,41 +31,78 @@ def stamp(seconds):
     return f'{t // 3600:02}:{t // 60 % 60:02}:{t % 60:02}'
 
 
+def configure_libraries(libs, device):
+    """Use the interpreter's packages unless an explicit extension directory is supplied."""
+    roots = [Path(sysconfig.get_path('purelib'))]
+    if libs is not None:
+        libs = libs.resolve()
+        sys.path.insert(0, str(libs))
+        roots.insert(0, libs)
+    handles = []
+    if device == 'cuda' and os.name == 'nt':
+        # Keep DLL handles alive during lazy decoding. Never mix in leftover temp DLLs.
+        bins = [folder for root in roots for folder in sorted(root.glob('nvidia/*/bin'))
+                if folder.is_dir()]
+        for folder in reversed(bins):
+            os.environ['PATH'] = str(folder) + os.pathsep + os.environ.get('PATH', '')
+            handles.append(os.add_dll_directory(str(folder)))
+    return handles
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--check', action='store_true')
-    p.add_argument('--libs', type=Path, default=Path(tempfile.gettempdir()) / 'lv-audio-libs')
+    checks = p.add_mutually_exclusive_group()
+    checks.add_argument('--check', action='store_true', help='Check the runtime and required model files')
+    checks.add_argument('--check-runtime', action='store_true', help='Check packages and device only')
+    p.add_argument('--libs', type=Path, help='Optional directory of additional audio packages')
     p.add_argument('--model', type=Path, default=Path(tempfile.gettempdir()) / 'lv-whisper-turbo')
     p.add_argument('--input', type=Path)
     p.add_argument('--output-dir', type=Path)
     p.add_argument('--prompt', default='请使用简体中文。')
     p.add_argument('--device', choices=['cuda', 'cpu'], default='cuda')
     a = p.parse_args()
-    if not a.libs.is_dir():
-        p.error(f'音频依赖目录不存在：{a.libs}')
-    for name in ['model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json']:
-        if not (a.model / name).is_file():
-            p.error(f'模型文件缺失：{a.model / name}')
-    sys.path.insert(0, str(a.libs))
-    handles = []
-    for folder in a.libs.glob('nvidia/**/bin'):
-        os.environ['PATH'] = str(folder) + os.pathsep + os.environ.get('PATH', '')
-        if hasattr(os, 'add_dll_directory'):
-            handles.append(os.add_dll_directory(str(folder)))
-    import av
-    import ctranslate2
-    import faster_whisper
-    gpu_count = ctranslate2.get_cuda_device_count()
-    print(json.dumps({'python': sys.version, 'faster_whisper': faster_whisper.__version__,
-                      'av': av.__version__, 'cuda_devices': gpu_count,
-                      'model': str(a.model)}, ensure_ascii=False), flush=True)
-    if a.check:
+    problems = []
+    if a.libs is not None and not a.libs.is_dir():
+        problems.append(f'指定的音频依赖目录不存在：{a.libs}')
+    handles = configure_libraries(a.libs, a.device)
+
+    if not a.check_runtime:
+        for name in ('model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json'):
+            path = a.model / name
+            if not path.is_file() or path.stat().st_size == 0:
+                problems.append(f'模型文件缺失或为空：{path}')
+
+    modules = {}
+    for name in ('av', 'ctranslate2', 'faster_whisper'):
+        try:
+            module = importlib.import_module(name)
+            if not getattr(module, '__version__', None):
+                raise ImportError('组件不完整，未找到版本信息')
+            modules[name] = module
+        except (ImportError, OSError, RuntimeError) as exc:
+            problems.append(f'{name} 导入失败 ({type(exc).__name__})：{exc}')
+
+    gpu_count = None
+    if a.device == 'cuda' and 'ctranslate2' in modules:
+        try:
+            gpu_count = modules['ctranslate2'].get_cuda_device_count()
+            if not gpu_count:
+                problems.append('无可用 CUDA 设备；如需 CPU，明确指定 --device cpu')
+        except (AttributeError, OSError, RuntimeError) as exc:
+            problems.append(f'CUDA 检查失败：{exc}')
+    if problems:
+        p.error(f'{sys.executable} ({sys.version.split()[0]})\n' + '\n'.join(problems))
+
+    av, faster_whisper = modules['av'], modules['faster_whisper']
+    print(json.dumps({'python': sys.version, 'executable': sys.executable,
+                      **{name: module.__version__ for name, module in modules.items()},
+                      'device': a.device, 'cuda_devices': gpu_count,
+                      'model': None if a.check_runtime else str(a.model)}, ensure_ascii=False), flush=True)
+    if a.check or a.check_runtime:
         return
     if not a.input or not a.output_dir:
         p.error('--input and --output-dir are required')
     source = a.input.resolve(strict=True)
-    if a.device == 'cuda' and not gpu_count:
-        p.error('无可用 CUDA 设备；如需 CPU，明确指定 --device cpu')
     base = a.output_dir.resolve()
     base.mkdir(parents=True, exist_ok=True)
     prefix = base / source.stem

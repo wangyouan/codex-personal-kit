@@ -1,6 +1,6 @@
 ---
 name: joplin-notes
-description: Access, search, read, organize, create, append to, and safely update the user's local Joplin notebooks and notes through the Joplin Web Clipper API, with a SQLite fallback for local Joplin Desktop data. Use when the user asks Codex to access Joplin, manage Joplin notebooks, search note titles or bodies, read a Joplin note, summarize notes, add content from another thread into Joplin, create a note, update an existing note, append a section, or export/organize local Joplin content.
+description: Search, read, organize, create or update local Joplin notebooks and notes through the Web Clipper API. Automatic SQLite fallback is read-only.
 ---
 
 # Joplin Notes
@@ -17,86 +17,36 @@ When adding mathematical formulas to Joplin notes, use dollar-delimited math syn
 
 Prefer exact title matching for writes. If a title query matches zero or multiple notes or notebooks, stop and ask the user to disambiguate.
 
-Use SQLite only as a fallback when the Web Clipper API is unavailable, or when the user explicitly asks for database-level inspection. For SQLite writes, warn that Joplin Desktop may need to notice the change before sync state settles.
+## Choosing the backend
 
-## Connection
+- In `auto` mode only notebook listing, recent notes, search and exact-title reads can fall back to SQLite. Creates, updates and appends use the Web Clipper API. If a write fails, report the failure. After a timeout, check the target before retrying to avoid duplicate content.
+- For a specific profile, pass `--profile <directory>`. The script uses its `settings.json` token and its `database.sqlite` for fallback reads. Global tokens are ignored and an explicit token must match the profile.
+- A request to edit a note authorizes an API edit. Only use direct database writes when the user explicitly requests them. Explain that these bypass Joplin's normal sync handling. Check the intended profile and existing database path, then verify the target note ID and title with a read against that same database. Only `append-title` and `update-title` support direct writes. Both require `--backend sqlite --db <path>`. If supplied, `--profile` must match that database. Keep the same backend and database for verification.
+- For a read against a particular database, use `--db <path>`. Even in `auto` this pins a supported read to SQLite. Combining `--db` with `--backend api` is an error.
 
-Expected local API:
+## Common commands
 
-```text
-http://127.0.0.1:41184
-```
-
-If the port differs, scan `41184..41194` by calling `/ping`; the bundled script does this automatically.
-
-Useful environment variables:
+Use the project's Python interpreter (Anaconda `codex` on this Windows setup). In these examples `CODEX_PYTHON` points to that interpreter, `$skillRoot` is this skill's directory, and `$draft` is a local Markdown file.
 
 ```powershell
-$env:JOPLIN_TOKEN = "<token>"
-$env:JOPLIN_PORT = "41184"
+$joplin = Join-Path $skillRoot 'scripts/joplin_notes.py'
+& $env:CODEX_PYTHON -B -X utf8 $joplin list-notebooks
+& $env:CODEX_PYTHON -B -X utf8 $joplin search --query "keyword" --limit 20
+& $env:CODEX_PYTHON -B -X utf8 $joplin recent --limit 20
+& $env:CODEX_PYTHON -B -X utf8 $joplin read-title --title "Exact note title"
+& $env:CODEX_PYTHON -B -X utf8 $joplin --backend sqlite search --query "keyword"
 ```
 
-The default Windows Joplin profile is:
-
-```text
-$env:USERPROFILE\.config\joplin-desktop
-```
-
-## Common Commands
-
-List notebooks:
+For an authorized write, choose the matching operation.
 
 ```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" list-notebooks
+& $env:CODEX_PYTHON -B -X utf8 $joplin create-notebook --parent "Daily Life" --title "Travel"
+& $env:CODEX_PYTHON -B -X utf8 $joplin create-note --notebook "ReadingList" --title "New note title" --body-file $draft
+& $env:CODEX_PYTHON -B -X utf8 $joplin append-title --title "Exact note title" --body-file $draft
+& $env:CODEX_PYTHON -B -X utf8 $joplin update-title --title "Exact note title" --body-file $draft
 ```
 
-Search note titles and bodies:
-
-```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" search --query "keyword" --limit 20
-```
-
-Show recent notes:
-
-```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" recent --limit 20
-```
-
-Read one note by exact title:
-
-```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" read-title --title "Exact note title"
-```
-
-Create a note in an exact notebook:
-
-```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" create-note --notebook "ReadingList" --title "New note title" --body-file C:\path\to\note.md
-```
-
-Create a notebook, optionally under an exact parent notebook:
-
-```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" create-notebook --parent "Daily Life" --title "Travel"
-```
-
-Append Markdown to one note by exact title:
-
-```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" append-title --title "Exact note title" --body-file C:\path\to\section.md
-```
-
-Replace one note body by exact title:
-
-```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" update-title --title "Exact note title" --body-file C:\path\to\updated-note.md
-```
-
-Force SQLite fallback:
-
-```powershell
-python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" --backend sqlite search --query "keyword"
-```
+The script uses `JOPLIN_PORT` if set, otherwise it probes local ports 41184 through 41194. The default profile on Windows is `~/.config/joplin-desktop`.
 
 ## Workflow
 
@@ -104,7 +54,7 @@ python "$env:USERPROFILE\.codex\skills\joplin-notes\scripts\joplin_notes.py" --b
 2. For reading, use `read-title` only when the title is exact; otherwise search first and let the user choose among plausible matches.
 3. For adding content from another Codex thread, convert the content to clean Markdown in a workspace file, then use `create-note` or `append-title`.
 4. For updates, prefer append or create unless the user explicitly requests replacement.
-5. After writing, verify with `read-title --metadata-only`, `read-id --metadata-only`, or `search`, then report the note title and action performed.
+5. After writing, verify on the same backend and profile with `read-title --metadata-only`, `read-id --metadata-only` (API only), or `search`, then report the note title and action performed.
 6. Keep user-facing summaries concise, and do not paste large private note bodies unless the user asks.
 
 ## API Notes

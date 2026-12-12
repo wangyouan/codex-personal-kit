@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 build_evidence_cards.py - 从 selected_papers.jsonl 生成“证据卡”（evidence cards）
 
 目的：

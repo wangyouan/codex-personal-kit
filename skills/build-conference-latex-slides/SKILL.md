@@ -1,6 +1,6 @@
 ---
 name: build-conference-latex-slides
-description: Create, revise, audit, and synchronize academic conference presentations authored in LaTeX/Beamer, including story architecture, claim-led titles, evidence and identification framing, citation integration, appendix/reference design, Overleaf updates, PDF visual QA, and aligned speech drafts. Use for requests mentioning conference slides, academic slides, Beamer, presentation .tex files, Overleaf conference projects, AMES/ISAFE or similar meeting decks, or turning manuscript evidence into a conference talk. Keep LaTeX canonical and do not create PowerPoint unless explicitly requested.
+description: Create, revise or review academic conference talks in LaTeX/Beamer, including evidence, citations, PDF layout and slide-aligned speech drafts. Use for Beamer presentations and requested Overleaf deck updates.
 ---
 
 # Build Conference LaTeX Slides
@@ -9,9 +9,9 @@ Build an academic talk as a cumulative argument, not a compressed paper or a seq
 
 ## Load the right context
 
-1. Read repository or workspace instructions, `MEMORY.md`, and the current revision plan before editing.
-2. Locate the newest active `.tex` source and its figures with `rg`; distinguish active local work, synchronized results, and read-only archives.
-3. Treat the local LaTeX source as canonical. Use Overleaf as a synchronized collaboration copy, not the only source of truth.
+1. Identify the requested deliverable and read the project instructions. An audit yields findings. A speech request uses the existing slides. Neither authorizes editing the deck.
+2. Follow the user's choice of source and version. For a local edit, locate the active LaTeX file and figures using the project records. Check ambiguous versions before editing. An Overleaf link alone grants no write permission.
+3. Confirm the local work directory and any archive destination from the project instructions. Keep builds, logs and QA images local. If the work directory is unclear, resolve it before generating files. Never use OneDrive for scratch work.
 4. Read [references/tradewar-project.md](references/tradewar-project.md) when the workspace is the TradeWar project.
 5. Read [references/content-and-citation-rules.md](references/content-and-citation-rules.md) for every full-deck creation or substantive story revision.
 6. Also use the available presentation, field-specific academic-writing, PDF, browser, and notes skills when their trigger conditions apply.
@@ -60,10 +60,10 @@ Give each slide one narrative job. Prefer titles that state the finding. Do not 
 - Keep the full source trail in `\note{[Sources] ...}` and appendix reference slides.
 - Keep data and method sources adjacent to the relevant construction when that improves comprehension.
 
-Run the bundled audit after editing:
+Run the bundled audit after editing. Here `$skillRoot` is this skill’s directory, `$texFile` is the selected source and `CODEX_PYTHON` points to the project interpreter (Anaconda `codex` on this Windows setup).
 
 ```powershell
-python scripts/audit_beamer.py path\to\presentation.tex
+& $env:CODEX_PYTHON -B -X utf8 (Join-Path $skillRoot 'scripts/audit_beamer.py') $texFile
 ```
 
 Use `--json` for machine-readable output and `--strict` when warnings should fail validation.
@@ -86,24 +86,16 @@ Use `--json` for machine-readable output and `--strict` when warnings should fai
 5. Inspect every changed slide individually at full size; use a montage only for deck-level flow.
 6. Check title wrapping, citation wrapping, clipping, overlap, table legibility, chart labels, footers, and page numbering.
 7. Recompile and re-inspect after every layout-affecting correction.
-8. Delete temporary PDFs and rendered QA images after validation.
+8. Limit cleanup to disposable files created by this run. Preserve source PDFs, earlier builds and requested deliverables.
 
-## Synchronize and record
+## Optional delivery and synchronization
 
-- Search for an Overleaf connector or API before using browser control. If none exists, update the authenticated Overleaf project through the browser and verify the compile log.
-- Update any reproducible upload ZIP from the exact canonical source and required figures; verify hashes or contents.
-- Put active code and QA artifacts in the local workspace. Put only intentional final result artifacts in synchronized result storage.
-- When the work materially changes the project state, update the relevant Joplin execution/status note and `MEMORY.md`.
+- A local revision ends with the requested local outputs. Packaging a ZIP, uploading to Overleaf, archiving to OneDrive and updating records are separate actions. Perform only those covered by the user's instructions.
+- For an authorized Overleaf update, check the exact project, file and current remote revision first. Preserve other collaborators' edits. Use an available connector or browser, then verify the saved source and compile log. If access fails or versions diverge, preserve both versions and report what remains unsynchronized.
+- Build a requested upload ZIP from the selected source and required assets, then verify its contents. Archive only approved results and essential handoff files.
+- Update a Joplin note or a memory file only on explicit request for that destination. Verify each requested update independently.
 - If a speech draft is requested, align it slide by slide with the final main-deck order, include delivery cues and Q&A, and store it where project instructions require.
 
 ## Completion gate
 
-Do not report completion until all applicable items hold:
-
-- Canonical local source and synchronized copy match.
-- Compilation succeeds with the expected pages.
-- Changed slides pass full-size visual inspection.
-- Main-talk citations are natural and traceable.
-- Claims and magnitudes remain unchanged unless authorized.
-- No PowerPoint was generated without an explicit request.
-- Project records were updated when required.
+For a deck revision, report the source version, compilation result, visual checks and any unresolved issues. Preserve claims, numbers and citations unless changes were authorized. For an audit, distinguish source inspection from checks on a rendered PDF. For requested deliveries, distinguish prepared, uploaded and verified outputs. Never claim a remote update from a local build.

@@ -1,4 +1,5 @@
-display_name: Stata Regression Workflow
-short_description: Run Stata regressions and inspect logs.
-default_prompt: Use this skill to run, debug, or document Stata regression workflows, including batch do-file execution, log inspection, and result table organization.
+interface:
+  display_name: "Stata Regression Workflow"
+  short_description: "Run Stata regressions and inspect batch logs."
+  default_prompt: "Use $stata-regression-workflow to run the requested Stata do-file and inspect its log."
 

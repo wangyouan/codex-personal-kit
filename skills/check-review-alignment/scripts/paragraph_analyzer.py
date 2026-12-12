@@ -327,7 +327,7 @@ def _split_sentences(text: str) -> List[str]:
 
 
 def _build_citation_pattern(commands: List[str]) -> re.Pattern:
-    """
+    r"""
     构建识别引用命令的正则表达式
 
     支持：

@@ -22,6 +22,8 @@ Official settings are summarized in `references/server-settings.md`. For repeata
 
 ## Common Tasks
 
+For the Python examples, resolve `$skillRoot` to this skill's directory and use the selected project interpreter. On this Windows setup `CODEX_PYTHON` points to Anaconda `codex`. Run only the requested command.
+
 Inspect credential availability and test only read access using the discovery reference. Create a new Windows-local credential only when needed:
 
 ```powershell
@@ -30,26 +32,26 @@ pwsh -NoProfile -File "$HOME/.codex/skills/xmu-mail/scripts/xmu-mail.ps1" save-c
 
 List folders:
 
-```bash
-python scripts/xmu_mail.py folders
+```powershell
+& $env:CODEX_PYTHON -B -X utf8 (Join-Path $skillRoot 'scripts/xmu_mail.py') folders
 ```
 
 Search recent inbox mail:
 
-```bash
-python scripts/xmu_mail.py search --folder INBOX --query ALL --limit 10
+```powershell
+& $env:CODEX_PYTHON -B -X utf8 (Join-Path $skillRoot 'scripts/xmu_mail.py') search --folder INBOX --query ALL --limit 10
 ```
 
 Read one message by UID:
 
-```bash
-python scripts/xmu_mail.py read --folder INBOX --uid 12345
+```powershell
+& $env:CODEX_PYTHON -B -X utf8 (Join-Path $skillRoot 'scripts/xmu_mail.py') read --folder INBOX --uid 12345
 ```
 
-Draft/send only after explicit user approval. The script requires `--confirm-send SEND`:
+For Chinese drafts use `chinese-email-writing`. Drafting alone requires no mailbox access. Run the following only for a confirmed send with the verified recipient, subject and body.
 
-```bash
-python scripts/xmu_mail.py send --to recipient@example.com --subject "Subject" --body-file body.txt --confirm-send SEND
+```powershell
+& $env:CODEX_PYTHON -B -X utf8 (Join-Path $skillRoot 'scripts/xmu_mail.py') send --to recipient@example.com --subject "Subject" --body-file body.txt --confirm-send SEND
 ```
 
 ## Operating Rules

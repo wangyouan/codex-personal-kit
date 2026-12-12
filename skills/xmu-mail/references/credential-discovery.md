@@ -36,6 +36,10 @@ Run this in the authorized user's context. Set `$mailScript` to the actual insta
 
 ```powershell
 $mailScript = Join-Path $HOME '.codex/skills/xmu-mail/scripts/xmu_mail.py'
+$pythonExe = $env:CODEX_PYTHON
+if (!$pythonExe -or !(Test-Path -LiteralPath $pythonExe -PathType Leaf)) {
+    throw 'Select the project interpreter in CODEX_PYTHON before reading credentials.'
+}
 $oldUser = $env:XMU_MAIL_USER
 $oldPassword = $env:XMU_MAIL_PASSWORD
 try {
@@ -74,8 +78,7 @@ try {
         [string]::IsNullOrWhiteSpace($env:XMU_MAIL_PASSWORD)) {
         throw 'Existing XMU credentials are unavailable in this execution context.'
     }
-    $env:PYTHONIOENCODING = 'utf-8'
-    python $mailScript folders
+    & $pythonExe -B -X utf8 $mailScript folders
     if ($LASTEXITCODE -ne 0) { throw 'Read-only IMAP test failed; check the reported failure category.' }
 } finally {
     $env:XMU_MAIL_USER = $oldUser
@@ -90,7 +93,7 @@ try {
 For Sent Items, preserve IMAP quoting in PowerShell:
 
 ```powershell
-python $mailScript search --folder '"Sent Items"' --query ALL --limit 3
+& $pythonExe -B -X utf8 $mailScript search --folder '"Sent Items"' --query ALL --limit 3
 ```
 
 ## Failure Boundaries

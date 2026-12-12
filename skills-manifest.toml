@@ -33,7 +33,8 @@ install_name = "stata-regression-workflow"
 source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
-post_install = "Set STATA_EXE locally when auto-discovery cannot find Stata."
+dependencies = "Stata. FE/PPML checks on Stata/MP 18 used fereg and feppml 0.6.8, ftools 2.50.0, reghdfe 6.14.1, ppmlhdfe 2.3.4 and require 1.4.0."
+post_install = "Set STATA_EXE locally if needed. Check which and fereg, selftest in a fresh session. Preserve the project versions for replication."
 
 [[skill]]
 name = "r-econometrics"
@@ -68,7 +69,7 @@ upstream_repo = "Barrios88/barrios-skills"
 upstream_path = "skills/econometrics/pyfixest"
 upstream_ref = "d50afc62f4c67535a1949d029dfa0462feb906fd"
 exportable = true
-dependencies = "Python >= 3.11; pyfixest==0.70.0 tested in Python 3.12."
+dependencies = "Python >= 3.11 with pyfixest==0.70.1 and pandas >= 2.3.3. Isolate from WRDS 3.5.0. Synthetic checks also support 0.60.0 on Python 3.12."
 post_install = "Use an isolated Python environment; install scripts/requirements-pyfixest.txt and run scripts/smoke_test.py. CODEX_PYFIXEST_PYTHON is a local optional override."
 
 [[skill]]
@@ -103,8 +104,8 @@ install_name = "audio-transcribe-archive"
 source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
-dependencies = "Compatible Python 3.12; faster-whisper, PyAV, CTranslate2 and a local large-v3-turbo model; CUDA libraries for GPU use."
-post_install = "Use the local Anaconda codex environment or CODEX_AUDIO_PYTHON; configure --libs/--model and run scripts/transcribe.py --check. Keep recordings, transcripts, models and runtime dependencies local."
+dependencies = "Python 3.12, faster-whisper 1.2.1, PyAV 19.0.2, CTranslate2 4.9.2, ONNX Runtime 1.32.0 and a separate local large-v3-turbo model. Optional GPU libraries in requirements-cuda12-windows.txt."
+post_install = "Use the local Anaconda codex environment or CODEX_AUDIO_PYTHON; run scripts/transcribe.py --check-runtime, then --check with --model. Use --libs only for an explicit extension directory. Keep recordings, transcripts, models and runtime dependencies local."
 
 [[skill]]
 name = "ugreen-nas-access"
@@ -127,6 +128,16 @@ source_ref = "main"
 exportable = true
 dependencies = "OpenSSH client; authorized private-network route and local SSH authentication."
 post_install = "Configure authorized LAN/VPN routing and SSH authentication on each computer; verify the expected server hostname. Never synchronize SSH keys or credentials."
+
+[[skill]]
+name = "chinese-email-writing"
+mode = "vendor"
+source_path = "skills/chinese-email-writing"
+install_name = "chinese-email-writing"
+source_repo = "wangyouan/codex-personal-kit"
+source_ref = "main"
+exportable = true
+post_install = "none"
 
 [[skill]]
 name = "xmu-mail"
@@ -156,6 +167,7 @@ install_name = "check-review-alignment"
 source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
+dependencies = "Optional BibTeX and PDF packages in requirements.txt. Tested with bibtexparser 2.1.0, pdfplumber 0.11.11 and pypdf 7.3.1."
 post_install = "Compatibility alias and stable citation backend; use systematic-literature-review alignment mode. Keep both packages installed."
 
 [[skill]]
@@ -198,84 +210,86 @@ source_ref = "main"
 exportable = true
 post_install = "Install a LaTeX runtime locally when needed."
 
+# NSFC maintenance is paused. Preserve sources and existing installations.
+# See docs/skill-review-2026-12-12.md for the upstream comparison and restart checks.
 [[skill]]
 name = "nsfc-qc"
-mode = "vendor"
+mode = "archive"
 source_path = "skills/nsfc-qc"
 install_name = "nsfc-qc"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
-exportable = true
+exportable = false
 post_install = "Read-only NSFC proposal quality control; keeps reports in the proposal delivery workspace."
 
 [[skill]]
 name = "nsfc-ref-alignment"
-mode = "vendor"
+mode = "archive"
 source_path = "skills/nsfc-ref-alignment"
 install_name = "nsfc-ref-alignment"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
-exportable = true
+exportable = false
 post_install = "Read-only citation and BibTeX alignment audit."
 
 [[skill]]
 name = "nsfc-length-aligner"
-mode = "vendor"
+mode = "archive"
 source_path = "skills/nsfc-length-aligner"
 install_name = "nsfc-length-aligner"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
-exportable = true
+exportable = false
 post_install = "Requires a local LaTeX toolchain only when rendering is requested."
 
 [[skill]]
 name = "nsfc-abstract"
-mode = "vendor"
+mode = "archive"
 source_path = "skills/nsfc-abstract"
 install_name = "nsfc-abstract"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
-exportable = true
+exportable = false
 post_install = "none"
 
 [[skill]]
 name = "nsfc-research-content-writer"
-mode = "vendor"
+mode = "archive"
 source_path = "skills/nsfc-research-content-writer"
 install_name = "nsfc-research-content-writer"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
-exportable = true
+exportable = false
 post_install = "Writes only the declared extraTex outputs when apply mode is selected."
 
 [[skill]]
 name = "nsfc-research-foundation-writer"
-mode = "vendor"
+mode = "archive"
 source_path = "skills/nsfc-research-foundation-writer"
 install_name = "nsfc-research-foundation-writer"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
-exportable = true
+exportable = false
 post_install = "Writes only the declared extraTex outputs when apply mode is selected."
 
 [[skill]]
 name = "nsfc-reviewers"
-mode = "vendor"
+mode = "archive"
 source_path = "skills/nsfc-reviewers"
 install_name = "nsfc-reviewers"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
-exportable = true
+exportable = false
 post_install = "Read-only proposal review; may use parallel review capabilities when available."
 
 [[skill]]
 name = "nsfc-justification-writer"
-mode = "vendor"
+mode = "archive"
 source_path = "skills/nsfc-justification-writer"
 install_name = "nsfc-justification-writer"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
-exportable = true
+exportable = false
 post_install = "Writes only the declared justification output when apply mode is selected."
 
 [[skill]]
