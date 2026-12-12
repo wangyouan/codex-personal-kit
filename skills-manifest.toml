@@ -23,7 +23,7 @@ install_name = "econ-fin-grants"
 source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
-post_install = "For shared research design references also select econ-fin-research-design. No legacy NSFC package is required."
+post_install = "Standalone. For shared references also select econ-fin-research-design. Tools use Python 3.10+. Figures need Pillow, PyYAML and a CJK font. Budget PDF uses XeLaTeX. See references/figures.md for optional vector PDF support."
 
 [[skill]]
 name = "econ-fin-writing"

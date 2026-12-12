@@ -1,0 +1,25 @@
+schematic:
+  title: 融资约束与研发决策的待检验机制
+  direction: top-to-bottom
+  groups:
+    - id: policy
+      label: 制度变化
+      style: solid-border
+      children:
+        - {id: credit, label: 信贷政策调整, kind: primary}
+    - id: channel
+      label: 候选传导渠道
+      style: dashed-border
+      children:
+        - {id: price, label: 借款利率变化, kind: secondary}
+        - {id: quantity, label: 可用授信额度变化, kind: secondary}
+    - id: outcome
+      label: 企业决策
+      style: solid-border
+      children:
+        - {id: investment, label: 研发投入调整, kind: primary}
+  edges:
+    - {from: credit, to: price}
+    - {from: credit, to: quantity}
+    - {from: price, to: investment}
+    - {from: quantity, to: investment}

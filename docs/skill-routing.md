@@ -9,6 +9,7 @@
 | 比较研究问题、文献新意、数据可行性 | [econ-fin-research-design](../skills/econ-fin-research-design/SKILL.md) | 讨论机制可停在构想，正式模型交给理论技能 |
 | 中文或英文论文、回复审稿人 | [econ-fin-writing](../skills/econ-fin-writing/SKILL.md) | 中文强调制度与政策，英文强调理论预测和证据。原样翻译不重构主张 |
 | 基金选题、科学问题、研究基础和内部评阅 | [econ-fin-grants](../skills/econ-fin-grants/SKILL.md) | 同一选题可复用论文的事实，另核对年度指南、相近立项、政策需求和申请人积累 |
+| 预算核算、申请代码、标书润色、技术路线图、机制图 | [econ-fin-grants 的五个模块](../skills/econ-fin-grants/SKILL.md#根据申请人当前需要选择) | 可单独调用，绘图也适用于开题和论文。只安装主入口即可 |
 | 实证、清洗、方法选择、估计或复现 | [econ-fin-empirical](../skills/econ-fin-empirical/SKILL.md) | 没指定工具时自行选择。只审查代码或看日志时不重跑 |
 | 正式审稿、复审 | [academic-paper-reviewer](../skills/academic-paper-reviewer/SKILL.md) | 审稿只读，给作者的报告与给编辑的意见按要求分开 |
 | 理论模型、均衡、证明 | [theoretical-economics-orchestrator](../skills/theoretical-economics-orchestrator/SKILL.md) | 局部推导不创建项目，完整项目按指定阶段交付，提纲完成后不自动成稿 |

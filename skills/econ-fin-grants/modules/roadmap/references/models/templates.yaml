@@ -1,0 +1,45 @@
+# Original model IDs retained for compatibility. The local renderer uses the layout family only.
+# The filename field is legacy template metadata. No source gallery images are required.
+templates:
+  - id: model-01
+    file: roadmap-model-01.jpeg
+    family: three-column
+
+  - id: model-02
+    file: roadmap-model-02.jpeg
+    family: three-column
+
+  - id: model-03
+    file: roadmap-model-03.jpeg
+    family: layered-pipeline
+
+  - id: model-04
+    file: roadmap-model-04.jpeg
+    family: three-column
+
+  - id: model-05
+    file: roadmap-model-05.jpeg
+    family: three-column
+
+  - id: model-06
+    file: roadmap-model-06.jpeg
+    family: layered-pipeline
+
+  - id: model-07
+    file: roadmap-model-07.png
+    family: layered-pipeline
+
+  - id: model-08
+    file: roadmap-model-08.png
+    family: convergence-divergence
+    render_family: layered-pipeline
+
+  - id: model-09
+    file: roadmap-model-09.png
+    family: convergence-divergence
+    render_family: layered-pipeline
+
+  - id: model-10
+    file: roadmap-model-10.png
+    family: dual-mainline
+    render_family: three-column

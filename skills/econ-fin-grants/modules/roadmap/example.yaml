@@ -1,0 +1,15 @@
+title: 信贷政策与企业创新的研究步骤
+layout_template: classic
+phases:
+  - label: 问题
+    rows:
+      - - {id: puzzle, text: 信贷成本变化是否改变企业研发决策？}
+  - label: 数据
+    rows:
+      - - {id: panel, text: 匹配政策适用名单、贷款合同和企业财务报表, kind: secondary}
+  - label: 识别
+    rows:
+      - - {id: design, text: 比较符合资格与不符合资格企业在政策前后的变化}
+  - label: 验证
+    rows:
+      - - {id: validation, text: 区分信贷供给与同期产品需求变化, kind: secondary}
