@@ -15,7 +15,7 @@ This mode checks an existing review. A request to check/audit only produces find
 ## 输出
 - `{work_dir}/.check-review-alignment/ai_alignment_report.md`：单一报告，包含 Summary / Critical Fixes (P0) / Warnings (P1) / Rendering Result（末尾附 PDF/Word 路径或错误摘要）。
 - `{work_dir}/.check-review-alignment/ai_alignment_input.json`：脚本生成的"引用 + 文献元信息（含 DOI/URL） + PDF 摘要段"结构化输入，便于宿主 AI 快速核查。
-- 已优化的 `{主题}_review.tex`（保存在 `work_dir` 根目录）；新生成的 `{主题}_review.pdf` 与 `{主题}_review.docx`（保存在 `work_dir` 根目录）。
+- 获准改写时才修改 `{主题}_review.tex`。若要求渲染，再按指定格式生成 PDF 或 Word。
 
 ## 工作流
 
@@ -53,9 +53,9 @@ Windows PowerShell 可在同一目录使用已配置的 Anaconda `codex` 解释�
 对每条引用（bibkey）进行核查：
 
 1) **识别错误类型**：判断属于 P0（致命性）/ P1（警告）/ P2（禁止）
-2) **证据来源**：按优先级使用 PDF 摘要段 > BibTeX abstract/title > 仅从句子推断（最低优先级）
+2) **证据来源**：先读引文所在完整段落，再核对来源实际支持该主张的正文、表格或摘要。仅有题录或截断片段时标注待核，不从题名或待查句子反推论文结论。
 3) **按优先级处理**：
-   - P0：以**最小改动**改写“包含该引用”的句子以恢复一致性（必要时仅可改写同段内紧邻且也包含该引用的句子；禁止整段重写）
+   - P0：仅核查时报告原句、依据和建议。获准修订且有证据时才最小改写含引文的句子，保留无关内容。
    - P1：仅记录到 Warnings，不改写
    - P2：跳过，不触碰
 4) **强制约束**：
@@ -72,10 +72,10 @@ Windows PowerShell 可在同一目录使用已配置的 Anaconda `codex` 解释�
 - **具体细节**（强制）：每条引用的详细核查记录，包含：
   - 引用：文献标题 `{title}`；DOI 号 `{DOI}`（如无则标注"无 DOI"）
   - 原文内容：包含该引用的句子原文
-  - 文献实际：该论文的实际内容（从 PDF 摘要段 / BibTeX abstract / title 提取）
+  - 文献实际：已核对的来源位置、能支持的结论及待核部分
   - 引用合理性评估：语义一致性分析，说明原文描述是否准确反映文献内容
   - 问题级别：P0（致命）/ P1（警告）/ P2（禁止）/ 无问题
-- **Critical Fixes (P0)**：必须修复的致命性错误（原句/原因/新句/行号/优先级）
+- **Critical Fixes (P0)**：列出原句、依据、建议、位置及处理状态，区分建议与已改
 - **Warnings (P1)**：仅警告的问题（原句/原因/建议/行号/优先级）
 - **Rendering Result**：PDF/Word 路径或错误摘要
 
@@ -97,7 +97,7 @@ Windows PowerShell 可在同一目录使用已配置的 Anaconda `codex` 解释�
 ```
 
 ### 步骤 5：渲染 PDF/Word
-在完成 tex 修改后渲染：
+仅当用户要求渲染时执行。仅核查时跳过并在报告中注明。
 
 ```bash
 cd /path/to/check-review-alignment
@@ -106,12 +106,12 @@ python3 scripts/run_ai_alignment.py --work-dir "/path/to/work_dir" --render
 
 ## 修改边界与优先级
 
-### 必须修复（P0）
+### 优先核对（P0）
 
-以下情况**必须修改**（最小改动）：
+优先级只表示问题的重要性。以下修改方式仅适用于用户已授权修订且错误有据可查的情况。
 
-1) **虚假引用**（`fake_citation`）
-   - 表现：引用的文献根本不存在（.bib 中缺失或 bibkey 错误）
+1) **来源缺失或引用键错误**（兼容标签 `fake_citation`）
+   - 表现：当前 .bib 中缺失条目或 bibkey 错误。单凭缺失不能判定论文不存在。
    - 处理：在报告中标记 `missing_in_bib: true` 并说明，建议用户检查 bibkey
 
 2) **错误引用**（`wrong_citation`）
@@ -141,7 +141,7 @@ python3 scripts/run_ai_alignment.py --work-dir "/path/to/work_dir" --render
 
 - **最小改动原则**：只改写必要句子，不改写相邻无关句或整段
 - **不动如山原则**：无法确定是否为致命性错误时，保留原样并记录到 Warnings
-- **证据优先原则**：判断依据优先级：PDF 摘要段 > BibTeX abstract/title > 仅从句子推断
+- **证据优先原则**：逐项标出核对范围。摘要不能证明未提及的机制、识别假设或分组结果。
 
 ## 配置（见 `check-review-alignment/config.yaml`）
 
@@ -160,8 +160,8 @@ python3 scripts/run_ai_alignment.py --work-dir "/path/to/work_dir" --render
 cd /path/to/check-review-alignment
 # 1) 生成结构化输入（推荐）
 python3 scripts/run_ai_alignment.py --work-dir "/path/to/work_dir" --prepare
-# 2) 宿主 AI 按本 SKILL.md 工作流完成核查与 tex 改写，并写 ai_alignment_report.md
-# 3) 渲染 PDF/Word
+# 2) 写 ai_alignment_report.md，仅在获准时改写 tex
+# 3) 仅在请求时渲染 PDF/Word
 python3 scripts/run_ai_alignment.py --work-dir "/path/to/work_dir" --render
 ```
 
@@ -175,8 +175,8 @@ python3 scripts/run_ai_alignment.py --work-dir "/path/to/work_dir" --render
 ## 验证清单（静态自检）
 - `{work_dir}/.check-review-alignment/ai_alignment_report.md` 已生成，且每条修改包含：原句/原因/新句/定位信息。
 - `{work_dir}/.check-review-alignment/ai_alignment_input.json` 已生成，包含结构化的引用与文献信息。
-- 修改后的 tex 可编译无错误，且引用命令（`\cite{}` 等）完整保留。
-- 渲染后的 PDF/Word 路径与状态已写入报告。
+- 若获准修改，复核 tex 编译情况及引用命令（`\cite{}` 等）的完整性。
+- 若要求渲染，写入 PDF/Word 路径与实际状态。未执行的步骤注明跳过。
 
 ## 安全原则
 

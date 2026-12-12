@@ -1,6 +1,6 @@
 ---
 name: pyfixest
-description: Run and audit Python econometric models with PyFixest, including high-dimensional fixed effects, OLS/IV/PPML, explicit clustered inference, supported modern DiD estimators, and traceable regression output. Use for Python FE estimation or reproducing Stata/R results with PyFixest; manuscript editing alone belongs to econ-fin-writing.
+description: "Python econometrics using PyFixest for panel FE, OLS, IV, PPML and supported DiD designs. Use when PyFixest is requested or appropriate in a Python project, including reproduction in that package. General Python processing, RDD and open tool selection belong to econ-fin-empirical."
 license: MIT
 metadata:
   upstream: "https://github.com/Barrios88/barrios-skills"
@@ -46,9 +46,9 @@ the [official migration notes](https://pyfixest.org/changelog.html).
 
 ## DiD
 
-Use the design to select supported `did2s`, saturated/Sun-Abraham or local-projection interfaces in [official DiD documentation](https://pyfixest.org/difference-in-differences.html). Check cohort coding, never-treated/control group, anticipation and reversals. Do not treat a pooled staggered TWFE coefficient or naive lead-lag plot as automatically estimating a causal ATT. Describe aggregation and cohort support; distinguish simultaneous from pointwise inference.
+Choose among supported `did2s`, saturated/Sun-Abraham or local-projection interfaces using the [PyFixest DiD documentation](https://pyfixest.org/tutorials/difference-in-differences.html) and the installed version. Check cohort coding, control group, anticipation and reversals. Do not interpret a pooled staggered TWFE coefficient as the target ATT by default. Record aggregation, cohort support and pointwise versus simultaneous intervals.
 
-The installed `r-econometrics` references supply method assumptions; its calls are R-specific. Use `stata-regression-workflow` when the replication is Stata-first. A financial abnormal-return event study is a different workflow from policy DiD.
+For identification, estimands and cross-software choices use the [shared method index](../econ-fin-empirical/SKILL.md#计量方法) when available. Use the matching Python API only if it implements that target. An R formula or cohort code may carry a different meaning in Python. Financial abnormal-return studies require a separate design.
 
 ## Traceable output
 

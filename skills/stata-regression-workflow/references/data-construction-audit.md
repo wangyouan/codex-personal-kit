@@ -6,7 +6,7 @@ Use when preparing economic microdata, merging sources, constructing variables, 
 
 Read existing code and the source dictionary before choosing a transformation. Record observation unit, unique key, source period, currency, price basis, decimal versus percent scale, and expected panel frequency. Preserve IDs with leading zeros as strings when appropriate.
 
-Keep raw inputs immutable. Use project-relative paths and a separate output directory. In an audit-only task, produce a diagnostic copy and report before changing production variables or estimates.
+Keep raw inputs immutable. Use project-relative paths and a separate local output directory for requested runs. In an audit-only task report findings without changing production variables or estimates. Create a diagnostic copy only when within scope.
 
 ## Keys, duplicates, and merges
 

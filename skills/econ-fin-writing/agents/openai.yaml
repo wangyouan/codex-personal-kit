@@ -1,4 +1,4 @@
 interface:
   display_name: "Econ & Finance Writing"
-  short_description: "Polish and review top-journal econ writing"
-  default_prompt: "Use $econ-fin-writing to polish this manuscript passage in the appropriate economics, finance, accounting, or Chinese-management journal style without changing its claims."
+  short_description: "中文经管论文的政策与制度逻辑，英文论文的理论贡献、写作与修回"
+  default_prompt: "用 $econ-fin-writing 按目标期刊和读者梳理这篇论文的贡献，保留已有证据和主张边界。"

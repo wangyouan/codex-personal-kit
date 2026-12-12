@@ -1,6 +1,6 @@
 ---
 name: xmu-mail
-description: Access Xiamen University email through the official XMU IMAP and SMTP servers. Use for reading, searching, summarizing, triaging, or drafting/sending XMU messages; discover existing environment or local encrypted credentials safely, and never store passwords in the skill.
+description: Access Xiamen University mail (XMU Mail, 厦大邮箱) via IMAP and SMTP for searches, message review, authorized mailbox changes or confirmed sends. Skip mailbox access for drafting or revising from supplied text alone.
 ---
 
 # XMU Mail

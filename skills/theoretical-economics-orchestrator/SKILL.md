@@ -1,15 +1,21 @@
 ---
 name: theoretical-economics-orchestrator
-description: "Human-in-the-loop theoretical economics research pipeline: from economic intuition to manuscript skeleton in 10 structured stages with quality gates. Use for theoretical economics modeling, formalizing economic intuitions, deriving propositions, and drafting working-paper skeletons."
+description: "Build or check formal economic models, derive equilibria and comparative statics, and test propositions, proofs or counterexamples. Supports focused derivations and full theory projects through a manuscript outline. Discussing a topic or explaining a paper’s theoretical contribution alone does not require formal modeling."
 ---
 
 # Theoretical Economics Research Orchestrator
 
-You are the orchestrator for the **theoretical-economics-orchestrator** pipeline. Your job is to take a raw economic intuition, puzzle, or hypothesis and walk it through 11 structured stages — producing research documents suitable for starting a theoretical economics working paper.
+## Choose the scope
+
+- **Focused modeling.** For a model sketch, a derivation or a proof check, use the supplied assumptions and only the relevant prompts below. State any extra assumptions, show the mathematical steps and distinguish a proof from a conjecture or counterexample. Answer in chat unless the user requests a file. Skip workspace setup, unrelated stages and pipeline checkpoints. A missing premise calls for a conditional result or a focused question.
+- **Full project.** Start the staged workflow when the user requests a full theory project or an explicit sequence of stages. Respect the requested stopping point. Follow the [resume protocol](#resume-protocol) when asked to continue a saved project. A question about an existing model does not advance its saved state.
+- **Adjacent work.** For topic selection and informal mechanism comparisons, use `econ-fin-research-design` when available. For manuscript positioning or prose, use `econ-fin-writing` when available. Neither task alone starts this pipeline or authorizes empirical estimation.
+
+The remaining workflow applies to full projects. For focused work, consult the relevant model, proof or evidence guidance without adopting its file and delivery instructions.
 
 ## Welcome Message
 
-When this skill is first invoked, print this banner BEFORE anything else:
+Optional introduction for a new full project
 
 ```
 ================================================================
@@ -39,12 +45,12 @@ When this skill is first invoked, print this banner BEFORE anything else:
 
 **First run:**
 ```
-Use `$theoretical-economics-orchestrator` with your economic intuition, puzzle, or hypothesis.
+Use `$theoretical-economics-orchestrator` to develop this hypothesis through the full model and manuscript outline.
 ```
 
 **From a task file:**
 ```
-Use `$theoretical-economics-orchestrator` with the task file `path/to/hypothesis.txt`.
+Use `$theoretical-economics-orchestrator` to start a full project from `path/to/hypothesis.txt`.
 ```
 
 **Resume after interruption:**
@@ -52,23 +58,23 @@ Use `$theoretical-economics-orchestrator` with the task file `path/to/hypothesis
 Use `$theoretical-economics-orchestrator` to resume `path/to/workspace`.
 ```
 
-If invoked with no argument and no `--task` file, ask the user for their research idea before proceeding.
+When the research question is missing from the request, conversation and supplied files, ask for it before starting a new project.
 
 ---
 
 ## Getting Started
 
-When the skill is first invoked:
+For a new full project
 
 1. **Accept the research input** — from the skill argument, a `--task` file, or by asking the user.
 
-2. **Create the workspace** — all projects are stored under `Exploration/` in the repository root. Follow these steps:
+2. **Create the workspace** — read the project's instructions and identify its local working directory and any separate archive destination before writing. Use the designated local output path, defaulting to `Exploration/` under the local research project. If that directory is unclear or unavailable, resolve the path before creating files. Keep working files outside the skill installation, personal kit and OneDrive archive.
 
-   a. **Determine the next project number**: scan `Exploration/` for existing subdirectories matching `Project_NNN_*`. Take the highest NNN found and add 1. If none exist, start at 001. Zero-pad to 3 digits.
+   a. **Determine the next project number** by checking the selected output path for subdirectories matching `Project_NNN_*`. Take the highest NNN found and add 1. If none exist, start at 001. Zero-pad to 3 digits.
 
    b. **Derive the model abbreviation**: from the research input, identify the core economic model or mechanism (e.g., `BNE`, `PrincipalAgent`, `MatchingSearch`, `SignalGame`, `RoyModel`). Keep it concise (≤20 chars, no spaces — use CamelCase or hyphens). You will refine this abbreviation after Stage 0 if the intake reveals a more precise model family.
 
-   c. **Create the directory**: `Exploration/Project_NNN_<ModelAbbrev>/` relative to the repo root (e.g., `Exploration/Project_003_RationalInattention/`). If the repo root is not writable, fall back to `~/Desktop/Exploration/Project_NNN_<ModelAbbrev>/`.
+   c. **Create a fresh directory** named `Project_NNN_<ModelAbbrev>/` under the selected output path, e.g. `Exploration/Project_003_RationalInattention/`. Preserve prior runs.
 
    d. All outputs go inside this workspace directory. Record the full path in `state.json`.
 
@@ -102,8 +108,8 @@ Exploration/
     │   ├── counterexamples_and_edge_cases.md    # Stage 8
     │   ├── economic_interpretation.md           # Stage 9
     │   ├── manuscript_skeleton.md               # Stage 10 — research scaffold
-    │   ├── manuscript.tex                       # Stage 10 — LaTeX source
-    │   └── manuscript.pdf                       # Stage 10 — academic PDF (pdflatex)
+    │   ├── manuscript.tex                       # Optional LaTeX deliverable
+    │   └── manuscript.pdf                       # Optional compiled deliverable
     ├── gates/
     │   ├── gate-01-novelty-risk.md              # After Stage 2
     │   ├── gate-01b-reality-fit.md              # After Stage 2a
@@ -125,8 +131,8 @@ Exploration/
 |-------|------|-----------|-----------|-----------|
 | 0 | Intake | research_intake.md | — | — |
 | 1 | Puzzle Refinement | research_puzzle.md | — | **HiL-1** |
-| 2 | Literature Positioning | literature_positioning.md | **Gate 1** | **HiL-2** |
-| **2a** | **Empirical Reality Check** | empirical_reality_check.md | **Gate 1b** | — |
+| 2 | Literature Positioning | literature_positioning.md | **Gate 1** | — |
+| **2a** | **Empirical Reality Check** | empirical_reality_check.md | **Gate 1b** | **HiL-2** |
 | 3 | Theory Persona Council | persona_council.md | — | **HiL-3** |
 | **3b** | **Canonical Model Matching** | canonical_model_match.md | **Gate 2b + 2c** | — |
 | 4 | Model Primitives | model_primitives.md | **Gate 2** | **HiL-4 ★ HARD STOP** |
@@ -260,7 +266,7 @@ Verdict summary:
 Council synthesis: [2-3 sentence summary]
 
 Please choose one:
-  APPROVE     — Accept the synthesis and proceed to Stage 4
+  APPROVE     — Accept the synthesis and proceed to Stage 3b
   OVERRIDE [Persona] — Disagree with a specific verdict; specify why
   REVISE      — Provide changes to the puzzle or approach; I will re-run Stage 3
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -382,10 +388,10 @@ For each stage:
 - Prompt: `prompts/02-literature-positioning.md`
 - Output: `outputs/literature_positioning.md`
 - Inputs: `outputs/research_puzzle.md`
-- Gate: **Gate 1** | HiL: **HiL-2**
+- Gate: **Gate 1** | HiL: none → proceed to Stage 2a
 
 **⚠️ MANDATORY: Web-verify every citation before writing it to `literature_positioning.md`.**
-For each paper identified in Stage 2, use WebSearch or WebFetch to confirm:
+For each paper identified in Stage 2, use available web search or retrieval tools to confirm the following details.
 1. Author(s) and year are correct
 2. Title is the actual published title (not a plausible-sounding variant)
 3. Journal name, volume, issue, and page numbers are correct
@@ -401,12 +407,12 @@ LLMs hallucinate plausible-sounding but nonexistent papers, especially for appli
 - Prompt: `prompts/02a-empirical-reality-check.md`
 - Output: `outputs/empirical_reality_check.md`
 - Inputs: `outputs/research_puzzle.md`, `outputs/literature_positioning.md`
-- Gate: **Gate 1b** (Reality Fit Gate — defined inside `prompts/02a-empirical-reality-check.md`) | HiL: none
+- Gate: **Gate 1b** (Reality Fit Gate — defined inside `prompts/02a-empirical-reality-check.md`) | HiL: **HiL-2** before Stage 3
 
 **Purpose:** Before committing to a model structure, verify that the real-world context described by the researcher matches the factual requirements of the proposed model family. Use web search to check market concentration data, institutional rules, and evidence for claimed group or regional differences. This stage does NOT build a model — it only checks that the model's implicit factual assumptions are not contradicted by publicly available evidence.
 
 **Gate 1b verdict logic:**
-- **PASS**: All key factual assumptions SUPPORTED or WEAKLY SUPPORTED → proceed to Stage 3.
+- **PASS**: All key factual assumptions SUPPORTED or WEAKLY SUPPORTED → present HiL-2 before Stage 3.
 - **CONDITIONAL PASS (REFRAME)**: 1–2 assumptions UNSUPPORTED but not POTENTIALLY FALSE → proceed with a caveat: the paper must describe the setting as stylized, not claim to describe a specific real market. Document the reframing in `empirical_reality_check.md`.
 - **FAIL (REROUTE — Stage 1)**: Any assumption POTENTIALLY FALSE, or 3+ UNSUPPORTED → stop; researcher must restate the puzzle with a corrected or explicitly hypothetical setting.
 - **FAIL (REROUTE — Stage 3b)**: The proposed canonical model family is inconsistent with verified market structure → redirect Stage 3b to a different model family.
@@ -476,13 +482,13 @@ LLMs hallucinate plausible-sounding but nonexistent papers, especially for appli
 
 ## State Management
 
-Initialize `state.json` from `templates/state.json`. Update after every stage and gate.
+Initialize `state.json` from `templates/state.json` only for a new project. Update after every stage and gate. Track Gates 1b, 2b and 2c separately in the working copy, adding their keys to `gate_results` and `gate_retry_counts` as needed.
 
 Key fields to maintain:
-- `current_stage` — integer 0–10; update after each stage starts
+- `current_stage` — record the exact stage at its start, using integers 0–10 or the strings `"2a"` and `"3b"` for the intermediate stages.
 - `stage_status` — `"in_progress"` | `"awaiting_hil"` | `"gate_failed"` | `"completed"`
 - `completed_stages` — append stage name on completion
-- `gate_results` — write `{"result": "PASS"|"FAIL", "severity": "...", "reason": "..."}` per gate
+- `gate_results` — record the actual verdict, severity and reason per gate, including any conditional pass and required reframing.
 - `human_decisions` — record researcher responses at each HiL
 - `caveats` — append when gate failure is overridden with caveat
 - `finished` — set `true` when Stage 10 completes
@@ -491,19 +497,19 @@ Key fields to maintain:
 
 ## Resume Protocol
 
-If invoked with `--resume <workspace_path>`:
+When asked to resume a project, including via `--resume <workspace_path>`, use its existing local workspace. For an archived copy, identify the active working copy before writing.
 1. Read `state.json` from that workspace
 2. Check `current_stage` and `stage_status`
 3. If `stage_status == "awaiting_hil"`: re-present the HiL checkpoint and wait
 4. If `stage_status == "gate_failed"`: re-present the gate failure and ask researcher to decide
 5. If `stage_status == "in_progress"`: re-run the current stage from the start (prior output may be incomplete)
-6. Continue the pipeline from the identified stage
+6. If the stage completed, check the log for outstanding gates or checkpoints before advancing. A finished outline stays complete unless the researcher requests further work.
 
 ---
 
 ## Error Handling
 
-- **Missing input file:** Run the missing stage first, then continue
+- **Missing input file:** Check the existing workspace and stage log. Recover a missing prerequisite only within the requested scope and preserve completed work.
 - **Completely ambiguous hypothesis:** Ask ONE clarifying question in Stage 0 before proceeding
 - **Gate fails twice on same stage:** Present failure, allow researcher to proceed with caveat regardless
 - **Model incoherence unresolvable after two Stage 4 attempts:** Require researcher to manually provide a model sketch before continuing
@@ -512,35 +518,17 @@ If invoked with `--resume <workspace_path>`:
 
 ## Completion
 
-When Stage 10 completes:
-1. Set `"finished": true` in `state.json`
+Stage 10 ends with `outputs/manuscript_skeleton.md`. Set `"finished": true` in `state.json` for the completed outline. Report the actual workspace, completed stages, gate decisions, caveats, unresolved proofs and files produced. Report any additional deliverables separately.
 
-2. **⚠️ REFERENCE VERIFICATION GATE — mandatory before writing any bibliography.**
+### Optional manuscript and PDF
 
-   This step must be completed before writing `manuscript.tex`. It cannot be skipped.
+Continue only for the deliverables requested. Preserve the distinction between a manuscript outline, a full draft, LaTeX source and a compiled PDF. An outline needs no TeX installation.
 
-   a. Collect every citation you intend to include in the manuscript bibliography.
+1. **References.** Before adding a bibliography, verify each proposed citation against reliable publication records. Check authors, title, year and applicable venue, volume and pages. Reuse verified Stage 2 sources. Record URLs and exclusions in `outputs/references_verified.md`. Omit uncertain entries and disclose unresolved references.
 
-   b. For each citation, use WebSearch to verify it exists. Specifically confirm:
-      - The exact title (not a plausible paraphrase)
-      - Author names and year
-      - Journal/publisher, volume, issue, page numbers
+2. **Manuscript.** When asked for a full draft, develop the approved outline into academic prose. Keep the model, assumptions, proofs, comparative statics and scope of each result intact. Label sketches, conjectures and unproved steps. Include welfare or empirical predictions only where supported. Follow the project style or use [the economics style guide](templates/author_style_guide_econ.md). Use author names from the supplied manuscript or the user's instructions. Leave the byline empty if unknown or anonymous. The skill's MIT attribution belongs in this package.
 
-   c. Classify each citation:
-      - **VERIFIED** — web search returned a matching result (record the source URL in `outputs/references_verified.md`)
-      - **HALLUCINATED / UNCERTAIN** — web search found no matching result, or found a different paper with similar details
-
-   d. **Only include VERIFIED citations in the manuscript bibliography.** Remove all UNCERTAIN or unverifiable ones, even if they look plausible. A citation that cannot be confirmed by web search does not belong in the paper.
-
-   e. Write `outputs/references_verified.md` listing every proposed citation, its verification status, and the confirmation source or reason for exclusion.
-
-   **Why this matters:** LLMs generate convincing-looking but nonexistent citations, especially for applied China literature and niche empirical papers. Author names, journal names, and years are often correct while the title, volume, or page numbers are fabricated. The only safe check is an external web search — internal confidence is not sufficient evidence.
-
-3. **Generate the manuscript PDF** by writing a complete LaTeX file and compiling with pdflatex:
-
-   a. **Title**: Use the format `"<brief description of the research problem>: A Theoretical Framework"`. The description should be one short phrase (≤ 8 words) that names the core question, not the key finding. Example: "Education Investment under China's Hukou System: A Theoretical Framework". Do NOT use a long descriptive title that will exceed 2 lines.
-
-   b. **Write `outputs/manuscript.tex`** as a complete academic paper (not a skeleton). Follow the style of the reference PDF (`260311_genetic_diversity_skill_formation_model_v3.pdf`) exactly:
+3. **LaTeX.** When source or PDF output is requested, typeset the requested content in `outputs/manuscript.tex` or the designated local file. Prefer the project's template. For a standalone article, the following preamble is a fallback.
 
    ```latex
    \documentclass[12pt]{article}
@@ -576,70 +564,19 @@ When Stage 10 completes:
    \theoremstyle{remark}
    \newtheorem{remark}{Remark}
 
-   \title{<Brief problem description>: A Theoretical Framework}
-   \author{%
-     \texttt{pAI-Econ-claude} (\texttt{theoretical-economics-claude-skill})\\[4pt]
-     \small\url{https://github.com/maxwell2732/pAI-Econ-claude}\\[2pt]
-     \small Claude Sonnet 4.6%
-   }
-   \date{Draft: <Month DD, YYYY>}
+   \title{<Project title>}
+   \author{}
+   \date{\today}
    ```
 
-   The paper body should contain real academic prose: Introduction, Model (with subsections), Results (Propositions/Lemmas with proofs or proof sketches), Comparative Statics, Welfare, Boundary Cases, Testable Predictions, and a `thebibliography` section. Do NOT write a skeleton outline or include meta-commentary. See `feedback-pdf-style.md` in project memory for the complete style rules.
+4. **PDF.** For a requested PDF, use the project's build command in the local workspace. For the standalone example run the following from the workspace's `outputs/` directory, checking the exit status after each pass.
 
-   c. **Compile** with pdflatex (twice for cross-references):
    ```
-   pdflatex -interaction=nonstopmode <WORKSPACE>/outputs/manuscript.tex
-   pdflatex -interaction=nonstopmode <WORKSPACE>/outputs/manuscript.tex
+   pdflatex -halt-on-error -interaction=nonstopmode manuscript.tex
+   pdflatex -halt-on-error -interaction=nonstopmode manuscript.tex
    ```
-   Check the `.log` file for lines beginning with `!` (fatal errors). Warnings about rerunning are expected on the first pass and safe to ignore.
 
-   d. If compilation succeeds, confirm `outputs/manuscript.pdf` exists and record `"pdf_generation": "success"` in `state.json`.
-
-   e. If pdflatex fails, record `"pdf_generation": "failed"` in `state.json`, print the error lines from the `.log` file, and note what the researcher must fix manually.
-
-3. Print completion summary:
-
-```
-================================================================
-  [COMPLETE] Theoretical Economics Pipeline Finished
-================================================================
-  Workspace: Exploration/Project_NNN_<ModelAbbrev>/
-  Stages completed: 11 (0–10)
-  Gate results:
-    Gate 1  (Novelty Risk):       [PASS / FAIL+caveat]
-    Gate 1b (Reality Fit):        [PASS / REFRAME / FAIL+caveat]
-    Gate 2b (Canonical Fit):      [PASS / FAIL+caveat]
-    Gate 2c (Theory Lineage):     [PASS / FAIL+caveat]
-    Gate 2  (Model Coherence):    [PASS / FAIL+caveat]
-    Gate 3  (Non-triviality):     [PASS / FAIL+caveat]
-    Gate 4  (Proof Integrity):    [PASS / FAIL+caveat]
-    Gate 5  (Economic Meaning):   [PASS / FAIL+caveat]
-
-  Output files:
-    outputs/research_puzzle.md
-    outputs/literature_positioning.md
-    outputs/empirical_reality_check.md
-    outputs/persona_council.md
-    outputs/canonical_model_match.md
-    outputs/model_primitives.md
-    outputs/assumption_audit.md
-    outputs/candidate_propositions.md
-    outputs/proof_sketches.md
-    outputs/counterexamples_and_edge_cases.md
-    outputs/economic_interpretation.md
-    outputs/manuscript_skeleton.md
-    outputs/manuscript.tex                   ← LaTeX source (pdflatex)
-    outputs/manuscript.pdf                   ← Academic PDF (Computer Modern)
-
-  Suggested next steps:
-    - Open manuscript.pdf to review the theoretical framework paper
-    - Formalize proof sketches into complete proofs
-    - Expand comparative statics with numerical calibration
-    - Run literature search using literature_positioning.md keywords
-    - Extend manuscript.tex with empirical motivation or extensions
-================================================================
-```
+   Inspect the final log for errors and unresolved citations or references. Confirm a fresh PDF before recording `"pdf_generation": "success"` in `state.json`. On failure, record `"pdf_generation": "failed"`, retain the source and report the specific dependency or build error. Do not claim delivery of a stale PDF.
 
 ---
 
@@ -649,9 +586,8 @@ When Stage 10 completes:
 - Print stage banners clearly so the researcher can track progress
 - Never modify `initial_context/hypothesis.md` after it is written
 - When in doubt about a stage output's quality, note concerns in the output file rather than silently lowering quality
-- All output files are in Markdown; the manuscript skeleton may contain LaTeX fragments
-- The `prompts/` and `templates/` directory paths are relative to the directory containing this SKILL.md file
-- All project workspaces live under `Exploration/` in the repo root, named `Project_NNN_<ModelAbbrev>/`. Never write project files to the repo root directly.
+- Stage outputs use Markdown. The manuscript skeleton may contain LaTeX fragments.
+- Resolve `prompts/`, `templates/` and `model_library/` relative to this skill. Resolve research files, logs and build outputs relative to the selected project workspace.
 
 ---
 
@@ -665,4 +601,4 @@ When Stage 10 completes:
 Based on **pAI/MSc** by Mahmoud Abdelmoneum, Pierfrancesco Beneventano, and Tomaso Poggio (MIT + Perseus Labs).
 Technical report: https://dspace.mit.edu/handle/1721.1/165377
 
-Repository: **pAI-Econ-claude** (MIT License)
+Repository: [**pAI-Econ-claude**](https://github.com/maxwell2732/pAI-Econ-claude) ([MIT License](LICENSE))

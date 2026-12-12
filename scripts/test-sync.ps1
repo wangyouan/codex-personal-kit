@@ -106,7 +106,7 @@ try {
     }
 
     # Export tests use the same clean Git baseline. Only the temporary clone is staged.
-    Set-SyncFixture "$fakeHome/$machine" 'C:\Users\test-only\python.exe'
+    Set-SyncFixture "$fakeHome/$machine" (Join-Path $env:USERPROFILE 'python.exe')
     Set-SyncFixture "$repo/.stignore" 'existing local change'
     $added = "skills/$skill/references/中文 [1].md"
     Set-SyncFixture "$fakeHome/$added" 'new reference'
@@ -189,6 +189,52 @@ source_path = "skills/get-review-theme"
     Invoke-SyncTest install $refresh
     Assert-SyncTest ([IO.File]::ReadAllText($file) -ceq [IO.File]::ReadAllText("$repo/skills/get-review-theme/SKILL.md")) 'External checkout differs.'
     Assert-SyncBackup $fakeHome 'skills/fixture/SKILL.md' 'working external version'
+
+    # A separate mock installation exercises the two local release snapshots.
+    . (Join-Path $PSScriptRoot 'portable-files.ps1')
+    $fakeHome = Join-Path $temp 'version test'
+    $switch = 'switch-skill-version'
+    $snapshot = Join-Path $fakeHome 'archive/personal-kit'
+    $baseline = @('shared','nsfc-old')
+    $latest = @('shared','econ-fin-empirical','econ-fin-grants','econ-fin-research-design')
+    $rows = foreach ($name in $latest + 'nsfc-old') {
+        $mode = if ($name -eq 'nsfc-old') { 'archive' } else { 'vendor' }
+        '[[skill]]'
+        'name = "{0}"' -f $name
+        'install_name = "{0}"' -f $name
+        'source_path = "skills/{0}"' -f $name
+        'mode = "{0}"' -f $mode
+    }
+    Set-SyncFixture "$repo/skills-manifest.toml" ($rows -join [Environment]::NewLine)
+    foreach ($tag in 'v1.0.0','v1.1.0') {
+        $names = if ($tag -eq 'v1.0.0') { $baseline } else { $latest }
+        foreach ($name in $names) { Set-SyncFixture "$snapshot/$tag/skills/$name/SKILL.md" "$name $tag" }
+        $files = Get-PersonalKitFiles -Path "$snapshot/$tag/skills"
+        $receipt = @{Version = $tag; Files = $files} | ConvertTo-Json -Depth 3
+        Set-SyncFixture "$snapshot/$tag/SHA256.json" $receipt
+    }
+    Copy-Item -LiteralPath "$snapshot/v1.1.0/skills" -Destination "$fakeHome/skills" -Recurse
+    $common = 'skills/shared/SKILL.md'
+    $retired = "$fakeHome/skills/nsfc-old/SKILL.md"
+    $fresh = "$fakeHome/skills/econ-fin-grants/SKILL.md"
+    Set-SyncFixture "$fakeHome/skills/.system/probe" 'untouched'
+    Invoke-SyncTest $switch @('-Version','v1.0.0')
+    Assert-SyncTest (![IO.File]::Exists($retired) -and [IO.File]::Exists($fresh)) 'Preview switched releases.'
+    $revert = @('-Version','v1.0.0','-Apply')
+    Set-SyncFixture $fresh 'local edit'
+    Invoke-SyncTest $switch $revert -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText($fresh) -ceq 'local edit' -and
+        [IO.File]::ReadAllText("$fakeHome/$common") -ceq 'shared v1.1.0') 'Partial switch on conflict.'
+    Set-SyncFixture $fresh 'econ-fin-grants v1.1.0'
+    Invoke-SyncTest $switch $revert
+    Assert-SyncBackup $fakeHome $common 'shared v1.1.0'
+    Assert-SyncTest ([IO.File]::Exists($retired) -and ![IO.File]::Exists($fresh)) 'Old entries not restored.'
+    Invoke-SyncTest $switch @('-Version','v1.1.0','-Apply')
+    Assert-SyncTest (![IO.File]::Exists($retired) -and [IO.File]::Exists($fresh) -and
+        [IO.File]::ReadAllText("$fakeHome/skills/.system/probe") -ceq 'untouched') 'Failed round trip.'
+    Set-SyncFixture "$snapshot/v1.0.0/$common" 'bad snapshot'
+    Invoke-SyncTest $switch $revert -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$common") -ceq 'shared v1.1.0') 'Bad snapshot applied.'
     Write-Output 'Sync integration tests passed.'
 } finally {
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }

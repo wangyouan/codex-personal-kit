@@ -22,6 +22,8 @@ This is a shared Agent Skill for Claude Code and Codex at the instruction, canon
 
 ## Route the task
 
+For an audit of an existing table, compare it with the supplied evidence and report discrepancies or unverified items. Stop there unless the user asked for corrections or new artifacts. For generation or conversion use the steps below.
+
 1. Identify one of the six supported table types. Read [table-types.md](references/table-types.md).
 2. Read [table-standard.md](references/table-standard.md) for the shared publication rules.
 3. If a project or journal template exists, inspect it before formatting. Read [house-style.md](references/house-style.md) when matching the author's recurring style.
@@ -94,7 +96,7 @@ Inspect key ranges, scan formula errors, render every sheet, and export the fina
 
 ## Audit before delivery
 
-Run `scripts/audit_spec.py SPEC` and resolve all errors. After generating LaTeX or Word, run `scripts/audit_output.py OUTPUT`. Treat warnings as issues to review, not automatic failures.
+For a generated specification run `scripts/audit_spec.py SPEC` and resolve generation errors. After generating LaTeX or Word, run `scripts/audit_output.py OUTPUT`. An audit-only request does not require a rebuild. Review warnings in context.
 
 Check that:
 
@@ -107,12 +109,12 @@ Check that:
 - long variable names are widened, abbreviated with a definition, or wrapped at word boundaries rather than split mid-token;
 - multipage outputs repeat headers and show a continuation label;
 - notes appear only once, after the final table segment.
-- heterogeneity or subgroup tables show an interaction/equality test when the claim requires comparing groups;
+- for a between-group claim, show the supplied interaction or equality test. If absent, flag the evidence gap and limit the comparison to group-specific results.
 - event-study tables identify the omitted/reference period and never display it as an estimated zero.
 
 ## Boundaries and collaboration
 
-- Use `stata-regression-workflow` to run or reproduce models. Return here only after results are fixed.
+- Only when estimation or reproduction is requested, use `econ-fin-empirical` or the specified software workflow first. Do not change software, refit or add tests to fill a missing cell.
 - Use `econ-fin-writing` to revise prose that discusses a table; do not let prose editing change table values.
 - Use the platform document and spreadsheet skills for native file creation and visual verification.
 - Keep the core instructions, JSON schema, and LaTeX/Word paths platform-neutral. Isolate Codex-specific UI metadata under `agents/` and the Codex Excel adapter in `scripts/build_xlsx.mjs`.

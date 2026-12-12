@@ -45,6 +45,4 @@ No credentials, identity files, filing caches or local runtimes belong in Git.
 Extract requested sections rather than putting entire filings into context.
 
 Return CIK, form/accession, date/period, units, inspected sample and source URL.
-Report unverified or inaccessible content explicitly. Use `format-econ-fin-tables`
-when requested to produce research tables, and the data audit guidance in
-`stata-regression-workflow` for merges and sample-flow checks if available.
+Report unverified or inaccessible content explicitly. For a requested data merge, consult the [key and sample checks](../stata-regression-workflow/references/data-construction-audit.md) when available without assuming Stata execution. Use `econ-fin-empirical` for a separate estimation task and `format-econ-fin-tables` for requested publication tables.

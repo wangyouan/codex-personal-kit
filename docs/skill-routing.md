@@ -1,0 +1,65 @@
+# 个人技能分工与试用
+
+先看要交付什么，再选对应工具。用户指定的软件、文件、样本、归档位置及停止点优先。一个任务有多个交付时，只在需要的阶段交接。读取说明不启动实证、发送邮件、编辑文库或归档。
+
+## 日常入口
+
+| 想做什么 | 首选 | 分界 |
+|---|---|---|
+| 比较研究问题、文献新意、数据可行性 | [econ-fin-research-design](../skills/econ-fin-research-design/SKILL.md) | 讨论机制可停在构想，正式模型交给理论技能 |
+| 中文或英文论文、回复审稿人 | [econ-fin-writing](../skills/econ-fin-writing/SKILL.md) | 中文强调制度与政策，英文强调理论预测和证据。原样翻译不重构主张 |
+| 基金选题、科学问题、研究基础和内部评阅 | [econ-fin-grants](../skills/econ-fin-grants/SKILL.md) | 同一选题可复用论文的事实，另核对年度指南、相近立项、政策需求和申请人积累 |
+| 实证、清洗、方法选择、估计或复现 | [econ-fin-empirical](../skills/econ-fin-empirical/SKILL.md) | 没指定工具时自行选择。只审查代码或看日志时不重跑 |
+| 正式审稿、复审 | [academic-paper-reviewer](../skills/academic-paper-reviewer/SKILL.md) | 审稿只读，给作者的报告与给编辑的意见按要求分开 |
+| 理论模型、均衡、证明 | [theoretical-economics-orchestrator](../skills/theoretical-economics-orchestrator/SKILL.md) | 局部推导不创建项目，完整项目按指定阶段交付，提纲完成后不自动成稿 |
+| 主题提取、系统综述或核对正文引用 | [systematic-literature-review](../skills/systematic-literature-review/SKILL.md) | 区分 scope、review、alignment。查错不自动修文，少量近邻核查留在研究设计 |
+| 文库分类、去重、元数据检查 | [zotero-librarian](../skills/zotero-librarian/SKILL.md) | 仅阅读参考文献不变更文库 |
+| 美国上市公司原始披露、申报表和 XBRL | [sec-edgar](../skills/sec-edgar/SKILL.md) | 核对原始文件版本和时点，后续数据合并与估计另处理 |
+| 基于已有结果制表、转换与检查 | [format-econ-fin-tables](../skills/format-econ-fin-tables/SKILL.md) | 审表只报告差异，缺组间检验不补跑 |
+| 学术会议 Beamer 幻灯片、讲稿 | [build-conference-latex-slides](../skills/build-conference-latex-slides/SKILL.md) | 只要讲稿时不改幻灯片，远端更新与归档按授权操作 |
+| 中文邮件的措辞与语气 | [chinese-email-writing](../skills/chinese-email-writing/SKILL.md) | 有足够原文时直接拟稿，不访问邮箱 |
+| 厦大邮箱查询与操作 | [xmu-mail](../skills/xmu-mail/SKILL.md) | “查来信并拟回复”可以读信和拟稿，发送需另有授权 |
+| 会议或面谈音频 | [audio-transcribe-archive](../skills/audio-transcribe-archive/SKILL.md) | 本机转录、校对、归档及人员状态维护分别按任务处理 |
+| 查笔记或维护笔记 | [joplin-notes](../skills/joplin-notes/SKILL.md) | 更新现有笔记优先定位原条目，查读不写入 |
+| 沉淀到指定的项目指南 | [guide-updater](../skills/guide-updater/SKILL.md) | 一次写作反馈不自动推广到其他项目 |
+| 服务器上的任务和数据 | [amdserver-access](../skills/amdserver-access/SKILL.md) | 现有 SSH 环境，查询与传输分开 |
+| 绿联 NAS 文件与共享盘 | [ugreen-nas-access](../skills/ugreen-nas-access/SKILL.md) | 在已有授权范围内定位 SMB 数据，项目缓存和日志留本地 |
+
+论文、基金与共用选题核查的实例见[研究指南](research-skills.md)。
+
+## 计量方法与软件
+
+| 需要什么 | 先确认 | 软件差异与交付 |
+|---|---|---|
+| [面板、固定效应与 PPML](../skills/econ-fin-empirical/references/panel.md) | 剩余变异、权重、分离、簇数 | 新常规高维固定效应可优先 Stata，已有 R 或 Python 项目沿用原实现 |
+| [DID](../skills/econ-fin-empirical/references/did.md) | 暴露、对照、提前反应、目标效应 | 不同包对未处理组编码、参照期和聚合的处理不同 |
+| [IV](../skills/econ-fin-empirical/references/iv.md) | 工具来源、排除限制、第一阶段、弱识别 | 核对实际估计行、诊断统计量及默认方差修正 |
+| [RDD](../skills/econ-fin-empirical/references/rdd.md) | 阈值、处理方向、依从性与局部支持 | 对齐 h、b、核与阶数，核对偏差校正和稳健区间 |
+| [合成控制、合成 DID、DML、因果森林](../skills/econ-fin-empirical/references/extensions.md) | 供体资格、处理结构或样本切分与目标人群 | 按实现核对方法适用范围，避免用相似命令替换估计对象 |
+| [跨软件复现](../skills/econ-fin-empirical/references/reconciliation.md) | 原程序、样本和对照基准 | 依次定位样本、点估计、协方差和呈现差异 |
+
+三个软件入口仍可直接使用。[stata-regression-workflow](../skills/stata-regression-workflow/SKILL.md) 负责 do 文件、命令、批处理和日志。[r-econometrics](../skills/r-econometrics/SKILL.md) 负责 R 包、公式与诊断。[pyfixest](../skills/pyfixest/SKILL.md) 负责 Python 中 PyFixest 支持的模型。普通 Python 数据构造不依赖它。明确要求搜索 DID 候选时，另用 [auto-mining-did](../skills/auto-mining-did/SKILL.md) 记录允许的维度、预算和全部候选。指定多组结果或比较几种估计量本身不代表授权搜索。
+
+**可以直接试用**
+
+- `用 $econ-fin-empirical 看这份县级面板适合哪种 DID，政策分期覆盖。先只解释哪些时期还能识别，不跑。`
+- `按原 do 文件的 IV 口径在 R 复现。先查有效样本，再对照第一阶段和聚类标准误。不新增检验。`
+- `按给定阈值做模糊断点，软件你选。分别报告第一阶段和局部处理效应，注明有效样本、带宽和区间口径。`
+- `只查这张表与原日志是否一致，列出无法核对的数字，不改表。`
+
+## 兼容、外部与暂停条目
+
+本次整理后清单为 **25 个自管包、17 个外部引用、10 个归档项**。前三个旧调用保留原执行路径与显式调用策略。外部引用保持原版本，旧国自然源码已移到 [archive](../archive/)。清单登记与本机可调用情况需要分开核对。
+
+| 组别 | 名称与用途 |
+|---|---|
+| 兼容入口（计入自管） | `stata-runner` 指向 Stata 主入口。`get-review-theme`、`check-review-alignment` 分别对应文献入口的 scope、alignment |
+| 外部写作与科研 | `humanizer` 仅供通用表达调整。`academic-research-suite` 已登记，本次未发现安装入口，个人工作流无需依赖它 |
+| 上下文 | `context-fundamentals` 基础、`context-degradation` 诊断、`context-compression` 压缩、`context-optimization` 优化 |
+| 记忆与文件 | `filesystem-context` 文件上下文、`memory-systems` 记忆系统、`latent-briefing` 智能体交接。与 Joplin 业务笔记、研究数据归档分开 |
+| 智能体开发 | `project-development` 项目设计、`tool-design` 工具设计、`multi-agent-patterns` 协作、`harness-engineering` 运行框架、`hosted-agents` 托管执行 |
+| 智能体评估与行为 | `evaluation`、`advanced-evaluation` 用于系统评测和模型评分，`bdi-mental-states` 用于智能体信念与意图建模。期刊审稿、基金自查分别走专用入口 |
+| 旧国自然 | `nsfc-abstract`、`nsfc-justification-writer`、`nsfc-research-content-writer`、`nsfc-research-foundation-writer`、`nsfc-qc`、`nsfc-reviewers`、`nsfc-ref-alignment`、`nsfc-length-aligner` 继续暂停安装及回备。本机旧入口已收入 [v1.0.0 快照](releases.md)。基金申请使用 `$econ-fin-grants` |
+| 仅归档 | `jf-writing-style-guide` 的常用写作任务由论文技能覆盖。`csmar-proxy-download` 保留下载流程记录，未启用 |
+
+详细记录见[技能清单](skill-inventory.md)与[计量对照记录](empirical-checks.md)。

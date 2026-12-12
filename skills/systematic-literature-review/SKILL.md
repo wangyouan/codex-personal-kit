@@ -4,7 +4,7 @@ description: 文献综述统一入口：从材料提取主题与关键词（scop
 
 metadata:
   author: Bensz Conan
-  short-description: 相关性评分驱动的系统综述流水线（LaTeX+BibTeX，PDF/Word 强制，支持多语言）
+  short-description: 按需提取主题、生成系统综述或核查已有引文，支持多语言
   keywords:
     - 文献综述
     - 系统综述
@@ -45,6 +45,8 @@ On Windows use the project interpreter (Anaconda `codex` here). In the Bash exam
 - `review`: discover sources, synthesize and write the review; continue with the existing full workflow below.
 
 Infer the mode from the request; no additional confirmation is needed when clear. Legacy get-review-theme/check-review-alignment names route to scope/alignment. Full-review word-count, citation-count and PDF/Word requirements below apply to review mode only.
+
+经金选题中只需判断几篇最接近的工作时，可直接用 `econ-fin-research-design` 的[近邻与证据核查](../econ-fin-research-design/references/evidence.md)，无需启动综述生成。单独安装时，按研究问题、理论预测、样本、方法和结论对照，记录实际读到的原文范围。做完整综述时也要保留可能推翻创新主张的工作，检查它们是否因标题、语言或评分被遗漏。按分歧组织证据，为论文或基金标明哪些争议仍未解决。
 
 
 **最高原则**：AI 不得为赶进度偷懒或短视，必须以最佳可用证据与写作质量完成综述；遇到不确定性需明确说明处理方式。

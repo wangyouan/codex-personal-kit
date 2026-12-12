@@ -1,11 +1,11 @@
 ---
 name: audio-transcribe-archive
-description: Transcribe local meeting or interview recordings and archive them in the appropriate student or project folder. Use for 录音转录、面谈转录、录音归档、转录校对 and extracting topics from recordings. Checks the selected local faster-whisper environment and preserves timestamped source evidence.
+description: 在本机用 faster-whisper 转录会议或面谈录音，保留时间戳。按需校对转录稿、提取录音中的专题内容，或按用户要求归档到个人或项目目录。
 ---
 
 # 录音转录与归档
 
-使用本机 faster-whisper / large-v3-turbo，不需要上传录音。尊重用户指定的个人或项目目录；未指定时先结合现有档案定位。只需转录时不要额外作人员评价或修改候选状态。
+使用本机 faster-whisper / large-v3-turbo，不需要上传录音。只需转录时交付本地转录结果，不额外归档、评价人员或修改候选状态。
 
 ## 环境与运行
 
@@ -37,13 +37,13 @@ if ($LASTEXITCODE -ne 0) { throw '音频环境检查未通过，请先处理报�
 
 ## 校对与归档
 
-通常归入 `个人目录/02_沟通记录/面谈_YYYYMMDD/`，但遵循现有规范和用户指定位置。保留源文件，日期以用户说明或已核实记录为准，文件名不能证明设备时钟准确。
+需要归档时，优先使用用户指定的个人或项目目录。未指定时结合现有档案定位，面谈录音通常归入 `个人目录/02_沟通记录/面谈_YYYYMMDD/`。保留源文件，日期以用户说明或已核实记录为准，文件名不能证明设备时钟准确。
 
 - 保留原始 JSON/TXT，另写易读 Markdown 或文字校对版。未逐句听校须注明“自动转录/文字校对，非逐句人工听校定稿”。
 - 关键数字、姓名、事实和不通顺段落按时间戳核对；可另目录复跑或截取带上下文的片段交叉识别。同一模型多次一致不等于独立证实。
 - 不确定内容标“听不清/待核实”，不凭常识补写。未可靠区分说话人，不给混合段落强行标注身份。
 - 录音中的提议、推测、学生转述不等于已确认事实或决定。专题提取附时间范围，区分原话转述和整理者判断。
 - 检查识别正常结束、时间戳合理以及开头结尾和长空白；VAD 跳过静音，最后语音时间戳可以早于音频终点。
-- 按任务需要更新沟通索引；人员状态变化须有明确依据。最终给用户归档链接及待核实项。
+- 归档时按任务需要更新沟通索引，交付归档链接及待核实项。只有任务涉及人员状态更新且有明确依据时才修改状态。
 
 需要更完整的校对步骤及历史案例时读 [归档参考](references/workflow.md)。

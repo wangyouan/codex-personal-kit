@@ -1,10 +1,6 @@
 # DiD and event studies
 
-## Decide which design is present
-
-Record first treatment date, untreated observations, anticipation, reversals/repeated exposure, event horizon and comparison group. A first-adoption cohort estimator is inappropriate for reversible treatment unless its assumptions specifically accommodate that process. Distinguish a return-based financial event study from policy DiD.
-
-For common timing with a defensible untreated comparison, a conventional FE DiD can be appropriate. For staggered timing and heterogeneous effects, define the ATT/cohort-time/dynamic estimand before choosing a modern estimator. A pooled TWFE coefficient or naive lead-lag plot need not equal that estimand.
+Use the [shared DiD design](../../econ-fin-empirical/references/did.md) to define treatment paths, eligible comparisons, timing, anticipation, aggregation and inference. These R examples assume a first-adoption design with no reversals. For common timing with suitable controls see [fixest FE](panel-and-inference.md). With staggered adoption, do not presume a pooled TWFE coefficient recovers the desired ATT.
 
 ## Callaway-Sant'Anna group-time effects
 
@@ -42,12 +38,8 @@ summary(sa, agg = "ATT")
 
 Check cohort support and aggregation weights before comparing this estimator with group-time ATT. Do not require a Bacon decomposition or an extra TWFE benchmark automatically. If requested, distinguish the decomposition of TWFE comparisons from a robust effect estimator.
 
-## Interpretation and inference
+## R output
 
-Specify omitted period, event-window binning, cohort coverage at each horizon, and pointwise versus simultaneous intervals. Dynamic effects can change with cohort composition; use supported balanced-horizon aggregation where appropriate and report the sample cost.
+Preserve the `att_gt` object and the selected `aggte` result separately. Record the reference period, balancing, supported cohorts by horizon, aggregation weights and whether intervals are pointwise or simultaneous. Keep pre-period diagnostics separate from effect estimates. Nonrejection alone cannot confirm parallel trends.
 
-Pre-period nonrejection does not prove parallel trends. Discuss power, anticipation, placebo timing, concurrent policies and spillovers as relevant. Do not select the lead-lag window or preferred estimator by which version produces significance. Consider sensitivity analysis for plausible violations when the research question requires it.
-
-Keep pre-treatment diagnostics distinct from post-treatment effects. Save group-time estimates, aggregation definition, warnings, sample and the exact estimator configuration so each reported column is traceable.
-
-Primary sources: [did introduction](https://bcallaway11.github.io/did/articles/did-basics.html), [Sun-Abraham implementation and cohort rules](https://lrberge.github.io/fixest/reference/sunab.html), [PyFixest DiD](https://pyfixest.org/difference-in-differences.html).
+Primary sources: [did introduction](https://bcallaway11.github.io/did/articles/did-basics.html), [Sun-Abraham implementation and cohort rules](https://lrberge.github.io/fixest/reference/sunab.html).

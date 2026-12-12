@@ -8,6 +8,12 @@ On a new computer, clone this repository, run `scripts/install.ps1 -DryRun` in P
 
 To capture intentional local changes, review the file list from `scripts/backup-from-codex.ps1 -DryRun`. Run it again with `-Apply` only after resolving conflicts, then inspect `git status` and `git diff`. Use `-SkillName` in either direction to limit the run to named skills and skip rules and memories. See the [sync and recovery instructions](../README.md#capture-local-changes). The scripts never commit or push automatically.
 
+## Research entry points
+
+Start with [个人技能分工与试用](skill-routing.md) for all managed, external and paused entries. For an empirical task with open software choice, use [econ-fin-empirical](../skills/econ-fin-empirical/SKILL.md). Its shared method pages cover panel inference, DiD, IV, RDD and extensions. Stata, R and Python implementations remain directly available. See [synthetic checks](empirical-checks.md).
+
+See [经济金融研究技能使用指南](research-skills.md) for the full workflow map, example requests, installation status and upstream sources. Use `econ-fin-research-design` to compare research ideas or check evidence once for both workflows. Use `econ-fin-writing` for papers and author responses, `econ-fin-grants` for Chinese grant proposals and applicant self-review, and `academic-paper-reviewer` for independent manuscript reports. Chinese papers and domestic proposals emphasize policy and institutional trade-offs. English papers lead with the change in theoretical understanding. All preserve the same evidence limits.
+
 ## Consolidated Entry Points (2026-11-26)
 
 - Use `stata-regression-workflow` for Stata estimation and execution. `stata-runner` is an explicit-only compatibility alias; its old script path forwards to the canonical runner.
@@ -17,11 +23,11 @@ To capture intentional local changes, review the file list from `scripts/backup-
 
 ## Managed Skills
 
-The repository copies these self-maintained skills into `~/.codex/skills`: `econ-fin-writing`, `format-econ-fin-tables`, `stata-regression-workflow`, `stata-runner`, `r-econometrics`, `pyfixest`, `xmu-mail`, `systematic-literature-review`, `check-review-alignment`, `get-review-theme`, `guide-updater`, `joplin-notes`, and `build-conference-latex-slides`.
+The [manifest](../skills-manifest.toml) defines the managed set. A full install includes writing, grants, research design and empirical analysis. A named install selects only the requested packages. For full cross-skill guidance include `econ-fin-research-design` with `econ-fin-writing` and `econ-fin-grants`. For empirical tasks include `econ-fin-empirical` with the relevant software packages. The new grant workflow does not reactivate archived NSFC packages.
 
 `chinese-email-writing` drafts and revises Chinese emails to students and academic contacts. It keeps the sender’s established form of address, explains research choices in plain language and preserves the agreed scope of the next step. Mailbox access and sending require separate instructions. Use `xmu-mail` for authorized XMU mail operations.
 
-The eight NSFC proposal skills are [paused in the manifest](skill-review-2026-12-12.md). Install and export skip them. Their source directories and existing installations remain intact. The affected skills are `nsfc-qc`, `nsfc-ref-alignment`, `nsfc-length-aligner`, `nsfc-abstract`, `nsfc-research-content-writer`, `nsfc-research-foundation-writer`, `nsfc-reviewers`, and `nsfc-justification-writer`.
+The eight NSFC proposal skills are [paused in the manifest](skill-review-2026-12-12.md). Install and export skip them. Their sources are in [archive](../archive/). This machine’s previous installation is preserved in the [v1.0.0 snapshot](releases.md). Normal installation leaves other machines’ existing copies alone. The affected skills are `nsfc-qc`, `nsfc-ref-alignment`, `nsfc-length-aligner`, `nsfc-abstract`, `nsfc-research-content-writer`, `nsfc-research-foundation-writer`, `nsfc-reviewers`, and `nsfc-justification-writer`.
 
 `auto-mining-did` is an agent-operated workflow for bounded baseline-specification exploration, including industry inclusion, observation start/end windows and outcome definitions. It selects necessary methods for common versus staggered adoption, retains event-study/pretrend evidence and applicable HonestDiD, and runs SA/CS/BJS comparisons when the design or user scope calls for them. Requested component/complement comparisons use compatible source definitions and joint inference. It uses project-specific scripts and established econometric implementations; no standalone regression engine, research dataset or runtime is bundled. Start with `skills/auto-mining-did/assets/trial-brief.md` and verify dependencies on the target computer.
 
@@ -43,7 +49,7 @@ The 2026-09-02 external skill review is recorded in `docs/skill-review-2026-09-0
 
 ## External Skills
 
-`humanizer`, `academic-research-suite`, and the 15 Context Engineering skills are installed from immutable upstream references recorded in `skills-manifest.toml`. They are not copied from one computer to another.
+`humanizer`, `academic-research-suite`, and the 15 Context Engineering skills have immutable upstream references in `skills-manifest.toml`. Check local availability before relying on them. They are not copied from one computer to another.
 
 ## Empirical Methods and Barrios Integration
 

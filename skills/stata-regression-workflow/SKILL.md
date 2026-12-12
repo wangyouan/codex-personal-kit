@@ -1,11 +1,13 @@
 ---
 name: stata-regression-workflow
-description: Run, reproduce, debug, or document Stata regressions, including high-dimensional fixed-effect OLS/WLS with fereg and PPML with feppml, Stata batch jobs and log checks, cross-software reproduction, and regression output.
+description: "Stata implementation, .do files, batch execution, log diagnosis, data and sample audits, and exact Stata replication. Includes fereg/feppml and legacy specifications. For tool-neutral empirical work or cross-software comparison use econ-fin-empirical."
 ---
 
 # Stata Regression Workflow
 
-Use this skill for empirical regression tasks where Stata is part of the workflow, even if the final reproduction is done in R/fixest or Python.
+Use for the Stata part of the task. For a method or cross-software decision consult [shared econometrics](../econ-fin-empirical/SKILL.md) when available. Inspecting a log, explaining a specification or proposing a fix does not request execution. For reproduction in another language, treat the Stata source and log as the benchmark and use the target implementation.
+
+For [panel FE and PPML](../econ-fin-empirical/references/panel.md), [DiD](../econ-fin-empirical/references/did.md), [IV](../econ-fin-empirical/references/iv.md) and [RDD](../econ-fin-empirical/references/rdd.md), use the matching method page for identification and command choices. Confirm local options with `which` and installed help. A focused log check only needs the relevant local evidence.
 
 ## Core Workflow
 
@@ -88,7 +90,7 @@ For interaction terms, display publication-facing names such as `Female_ratio x 
 
 ## R/fixest Reproduction
 
-If Stata is unavailable, slow, or hard to automate, reproduce linear FE models in R/fixest when the do-file specification is clear. Match:
+For an explicit R reproduction or an open-tool task where R preserves the agreed design, use R/fixest for supported linear FE models. If the user requires Stata or an exact rerun, report any execution obstacle and check available logs. Do not switch solely because Stata is slow. Match the following items.
 
 - sample restrictions
 - scaling of dependent variables and regressors
@@ -99,11 +101,11 @@ If Stata is unavailable, slow, or hard to automate, reproduce linear FE models i
 
 Report any expected differences from Stata commands, especially if Stata used specialized estimators or finite-sample corrections.
 
-Use the installed `r-econometrics` skill for R-specific IV, staggered DiD, and RDD implementation. Use `pyfixest` for Python high-dimensional FE and supported DiD estimators. Preserve the original design when changing software; differences in estimands require explicit explanation.
+See [shared reconciliation](../econ-fin-empirical/references/reconciliation.md) when available. Match the estimand before comparing software. For R implementations use `r-econometrics`. For supported Python estimation use `pyfixest`. Keep estimates of different targets separate.
 
 ## Python Panel Reproduction
 
-When reproducing a panel model in the Anaconda `codex` environment, make the panel structure explicit before estimation:
+Use the required project interpreter for a Python replication. For new work, distinguish general Anaconda `codex` data preparation from the isolated PyFixest runtime. Make the panel structure explicit before estimation.
 
 - Validate entity and time identifiers, duplicate entity-time rows, missingness, and balanced versus unbalanced coverage.
 - Set a clear entity-time index for `linearmodels`, and specify entity effects, time effects, and clustering explicitly rather than relying on defaults.

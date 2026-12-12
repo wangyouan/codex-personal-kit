@@ -1,26 +1,18 @@
 # Method extensions
 
-These are implementation routes and design boundaries. Check current package documentation and project dependencies before writing calls. No extension is installed merely because this skill is selected.
+Start with the [shared extension checks](../../econ-fin-empirical/references/extensions.md) when installed. The R notes here identify candidate implementations. Confirm the installed API and the project's dependencies before use. Do not install packages automatically.
 
 ## Synthetic control and synthetic DiD
 
-For a small number of treated units, establish donor eligibility, spillovers/contamination, pre-treatment outcome support, treatment timing, and the target effect. Report fit and donor weights. Select placebo/permutation/jackknife or bootstrap inference based on the estimator and number of treated units, not a universal normal interval.
-
-The maintained [synthdid documentation](https://synth-inference.github.io/synthdid/) describes a block-treatment design in which treated units start simultaneously. Validate this before using `panel.matrices()` and `synthdid_estimate()`. Staggered adoption requires a supported extension or a different design; do not relabel a block estimator as staggered SDID.
-
-Classical synthetic control, augmented synthetic control and synthetic DiD answer related but distinct questions. State weighting, identification and inferential assumptions for the actual method. Avoid donor or pre-period selection tuned to the desired post-treatment result.
+The [synthdid documentation](https://synth-inference.github.io/synthdid/) describes a block-treatment design. Confirm simultaneous adoption and matrix row and column ordering before using `panel.matrices()` and `synthdid_estimate()`. Verify donor eligibility and time weights. Use a supported staggered implementation for staggered designs. Check the requested variance method against the number of treated units.
 
 ## Double/debiased machine learning
 
-Use [DoubleML's R API](https://docs.doubleml.org/r/stable/) for supported partially linear, interactive, or IV models. Specify the target (e.g. PLR coefficient versus ATE/ATT), nuisance learners, identification assumptions, overlap, score and folds. Cross-fitting does not eliminate omitted confounding.
-
-Split at the dependence/assignment level when the design requires clustered resampling. Do not randomly split observations from the same firm across training and evaluation folds without addressing leakage. Record fold membership, seed, repeated splits and hyperparameter tuning. Report overlap, nuisance performance and sensitivity as relevant, without treating predictive fit as causal validation.
+Use [DoubleML's R API](https://docs.doubleml.org/r/stable/) with a class and score matching the estimand. Check the actual nuisance learners, overlap, folds and the installed implementation's support for clustered splits. Save the split indices and seed. Cross-fitting does not remove omitted confounding.
 
 ## Causal forests and heterogeneous effects
 
-Use [grf](https://grf-labs.github.io/grf/) and its supported causal-forest workflow. Identify treatment, confounders, overlap and the target population. Preserve honest estimation and held-out evaluation; avoid choosing subgroups from noisy individual effect predictions and then using ordinary unadjusted significance tests on the same sample.
-
-Distinguish CATE estimates, group-average effects and the overall effect. Record tuning, clustering and inference choices. Strong predictive heterogeneity is not evidence that treatment is unconfounded.
+For [grf](https://grf-labs.github.io/grf/), check the forest's honesty, sample weights, clusters, tuning and prediction sample. Keep the distinction between conditional predictions and the estimator used to report average effects. Separate subgroup discovery and evaluation.
 
 ## Further methods
 

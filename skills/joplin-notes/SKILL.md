@@ -1,6 +1,6 @@
 ---
 name: joplin-notes
-description: Search, read, organize, create or update local Joplin notebooks and notes through the Web Clipper API. Automatic SQLite fallback is read-only.
+description: Search and read local Joplin notes and notebooks. Create or update them on request using the Web Clipper API by default. Automatic SQLite fallback is read-only.
 ---
 
 # Joplin Notes
@@ -53,7 +53,7 @@ The script uses `JOPLIN_PORT` if set, otherwise it probes local ports 41184 thro
 1. For discovery, run `list-notebooks`, `recent`, or `search`.
 2. For reading, use `read-title` only when the title is exact; otherwise search first and let the user choose among plausible matches.
 3. For adding content from another Codex thread, convert the content to clean Markdown in a workspace file, then use `create-note` or `append-title`.
-4. For updates, prefer append or create unless the user explicitly requests replacement.
+4. For an update, locate the existing note and revise the relevant section or append as requested. Preserve unrelated content. Avoid duplicate entries. Create a separate note only when requested.
 5. After writing, verify on the same backend and profile with `read-title --metadata-only`, `read-id --metadata-only` (API only), or `search`, then report the note title and action performed.
 6. Keep user-facing summaries concise, and do not paste large private note bodies unless the user asks.
 

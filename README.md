@@ -2,6 +2,8 @@
 
 This repository is the shared source of truth for portable Codex skills, rules, and durable memory across multiple computers. It deliberately excludes Codex runtime state, authentication, secrets, caches, sessions, and SQLite databases.
 
+**v1.1.0** · [Release history and local rollback to v1.0.0](docs/releases.md) · [Skill guide](docs/skill-routing.md)
+
 ## Layout
 
 ```text

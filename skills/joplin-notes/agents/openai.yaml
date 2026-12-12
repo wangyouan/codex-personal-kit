@@ -1,4 +1,4 @@
 interface:
   display_name: "Joplin Notes"
-  short_description: "Access and organize local Joplin notes through the Web Clipper API."
-  default_prompt: "Use $joplin-notes to search, read, organize, or add content to my local Joplin notebooks."
+  short_description: "Search local Joplin notes and make requested updates."
+  default_prompt: "Use $joplin-notes to find and summarize my notes on this topic."

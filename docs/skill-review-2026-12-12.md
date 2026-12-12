@@ -2,11 +2,11 @@
 
 ## 国自然技能暂缓维护
 
-[清单](../skills-manifest.toml)将 8 个 `nsfc-*` 条目标记为 `mode = "archive"` 和 `exportable = false`。安装与回备跳过这组技能，源码仍在 `skills/`。已安装的副本仍可能被调用。以下风险说明了为什么暂缓整组升级，不能据此断定每个技能都有相同缺陷。
+[清单](../skills-manifest.toml)将 8 个 `nsfc-*` 条目标记为 `mode = "archive"` 和 `exportable = false`。安装与回备跳过这组技能，当时源码仍在 `skills/`。随后 [v1.1.0](releases.md) 将源码移到 `archive/`，本机旧副本移到 v1.0.0 快照。其他机器需分别核对。以下风险说明了为什么暂缓整组升级，不能据此断定每个技能都有相同缺陷。
 
 ### 来源和更新
 
-清单记录的迁移来源为 `wangyouan/codex-personal-skills@main`，未锁定最初导入的上游提交。根据[原有说明](../skills/nsfc-ref-alignment/SKILL.md#L70)、作者和文件比对，公开上游为 [huangwb8/ChineseResearchLaTeX](https://github.com/huangwb8/ChineseResearchLaTeX)。本次查到的最新发布是 [v4.1.4（2026-11-26）](https://github.com/huangwb8/ChineseResearchLaTeX/releases/tag/v4.1.4)。下面按本仓库 `config.yaml` 的 `skill_info.version` 对照 [2026-12-02 主分支快照的技能版本表](https://github.com/huangwb8/ChineseResearchLaTeX/blob/9f4667f4eebe37b002e9b4ad5ac9e8dc4ed024e1/README.md#L398-L407)。仓库发布号与各技能版本分别计算。
+清单记录的迁移来源为 `wangyouan/codex-personal-skills@main`，未锁定最初导入的上游提交。根据[原有说明](../archive/nsfc-ref-alignment/SKILL.md#L70)、作者和文件比对，公开上游为 [huangwb8/ChineseResearchLaTeX](https://github.com/huangwb8/ChineseResearchLaTeX)。本次查到的最新发布是 [v4.1.4（2026-11-26）](https://github.com/huangwb8/ChineseResearchLaTeX/releases/tag/v4.1.4)。下面按本仓库 `config.yaml` 的 `skill_info.version` 对照 [2026-12-02 主分支快照的技能版本表](https://github.com/huangwb8/ChineseResearchLaTeX/blob/9f4667f4eebe37b002e9b4ad5ac9e8dc4ed024e1/README.md#L398-L407)。仓库发布号与各技能版本分别计算。
 
 | 技能 | 本仓库 | 上游快照 | 复核结果 |
 |---|---|---|---|
@@ -26,7 +26,7 @@
 - 两个研究写作技能各自的 `validate_skill.py` 在本仓库副本失败，在 AGY 副本通过。AGY 保留校验所需的目录占位文件，并在判断路径前统一分隔符。通过这些校验只表明目录和引用检查通过。
 - 用工作树副本和模拟 Codex 目录离线安装，21 个自管技能正常安装。放入八个内容不同的模拟国自然副本后，重复安装、按名安装和全量回备均未改动它们及 187 个原有源码文件。逐一指定回备均被拒绝。
 
-建议等有实际申请书任务时再单项恢复。优先试用只读质检或引文核查，先验证缺失输入无写入、输出定向到本地工作目录、无关文件保持原样。若恢复某项，在核对本机副本差异后，单独恢复其 `vendor` 和 `exportable = true` 设置，先在临时目录验证两个方向。
+建议等有实际申请书任务时再单项恢复。优先试用只读质检或引文核查，先验证缺失输入无写入、输出定向到本地工作目录、无关文件保持原样。若恢复某项，在核对本机副本差异后，将该项从 `archive/` 移回 `skills/`，对应更新 `source_path` 并恢复 `mode = "vendor"` 和 `exportable = true`，先在临时目录验证两个方向。
 
 ## AGY 个人技能库
 

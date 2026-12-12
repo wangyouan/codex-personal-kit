@@ -6,6 +6,26 @@ source_of_truth = "github"
 # from an immutable upstream ref. Archived entries are deliberately never installed.
 
 [[skill]]
+name = "econ-fin-research-design"
+mode = "vendor"
+source_path = "skills/econ-fin-research-design"
+install_name = "econ-fin-research-design"
+source_repo = "wangyouan/codex-personal-kit"
+source_ref = "main"
+exportable = true
+post_install = "Shared topic, evidence and policy checks for economics and finance papers and proposals."
+
+[[skill]]
+name = "econ-fin-grants"
+mode = "vendor"
+source_path = "skills/econ-fin-grants"
+install_name = "econ-fin-grants"
+source_repo = "wangyouan/codex-personal-kit"
+source_ref = "main"
+exportable = true
+post_install = "For shared research design references also select econ-fin-research-design. No legacy NSFC package is required."
+
+[[skill]]
 name = "econ-fin-writing"
 mode = "vendor"
 source_path = "skills/econ-fin-writing"
@@ -24,6 +44,16 @@ source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
 post_install = "Install LibreOffice locally for Word render verification; Codex uses its bundled spreadsheet runtime for Excel output."
+
+[[skill]]
+name = "econ-fin-empirical"
+mode = "vendor"
+source_path = "skills/econ-fin-empirical"
+install_name = "econ-fin-empirical"
+source_repo = "wangyouan/codex-personal-kit"
+source_ref = "main"
+exportable = true
+post_install = "Select the matching Stata, R or Python companion for detailed software workflows. Runtimes stay local."
 
 [[skill]]
 name = "stata-regression-workflow"
@@ -210,12 +240,12 @@ source_ref = "main"
 exportable = true
 post_install = "Install a LaTeX runtime locally when needed."
 
-# NSFC maintenance is paused. Preserve sources and existing installations.
+# Legacy NSFC sources live in archive/. Normal install and export skip them.
 # See docs/skill-review-2026-12-12.md for the upstream comparison and restart checks.
 [[skill]]
 name = "nsfc-qc"
 mode = "archive"
-source_path = "skills/nsfc-qc"
+source_path = "archive/nsfc-qc"
 install_name = "nsfc-qc"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
@@ -225,7 +255,7 @@ post_install = "Read-only NSFC proposal quality control; keeps reports in the pr
 [[skill]]
 name = "nsfc-ref-alignment"
 mode = "archive"
-source_path = "skills/nsfc-ref-alignment"
+source_path = "archive/nsfc-ref-alignment"
 install_name = "nsfc-ref-alignment"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
@@ -235,7 +265,7 @@ post_install = "Read-only citation and BibTeX alignment audit."
 [[skill]]
 name = "nsfc-length-aligner"
 mode = "archive"
-source_path = "skills/nsfc-length-aligner"
+source_path = "archive/nsfc-length-aligner"
 install_name = "nsfc-length-aligner"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
@@ -245,7 +275,7 @@ post_install = "Requires a local LaTeX toolchain only when rendering is requeste
 [[skill]]
 name = "nsfc-abstract"
 mode = "archive"
-source_path = "skills/nsfc-abstract"
+source_path = "archive/nsfc-abstract"
 install_name = "nsfc-abstract"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
@@ -255,7 +285,7 @@ post_install = "none"
 [[skill]]
 name = "nsfc-research-content-writer"
 mode = "archive"
-source_path = "skills/nsfc-research-content-writer"
+source_path = "archive/nsfc-research-content-writer"
 install_name = "nsfc-research-content-writer"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
@@ -265,7 +295,7 @@ post_install = "Writes only the declared extraTex outputs when apply mode is sel
 [[skill]]
 name = "nsfc-research-foundation-writer"
 mode = "archive"
-source_path = "skills/nsfc-research-foundation-writer"
+source_path = "archive/nsfc-research-foundation-writer"
 install_name = "nsfc-research-foundation-writer"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
@@ -275,7 +305,7 @@ post_install = "Writes only the declared extraTex outputs when apply mode is sel
 [[skill]]
 name = "nsfc-reviewers"
 mode = "archive"
-source_path = "skills/nsfc-reviewers"
+source_path = "archive/nsfc-reviewers"
 install_name = "nsfc-reviewers"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"
@@ -285,7 +315,7 @@ post_install = "Read-only proposal review; may use parallel review capabilities 
 [[skill]]
 name = "nsfc-justification-writer"
 mode = "archive"
-source_path = "skills/nsfc-justification-writer"
+source_path = "archive/nsfc-justification-writer"
 install_name = "nsfc-justification-writer"
 source_repo = "wangyouan/codex-personal-skills"
 source_ref = "main"

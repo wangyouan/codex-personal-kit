@@ -1,9 +1,11 @@
 ---
 name: zotero-librarian
-description: "Organize, clean up, and maintain a local Zotero library — sorting new papers into collections, normalizing tags, fixing broken metadata from PDF imports, unifying journal names and title capitalization, deduplicating, and auditing which working papers have since been published. Works by reading zotero.sqlite read-only and generating an idempotent JavaScript file the user runs inside Zotero (Tools → Developer → Run JavaScript), so the library is never written to directly. Use this skill whenever the user mentions Zotero, their reference library, .bib/citation management, 'I added some new papers', wants papers filed into collections, tags cleaned or translated to English, metadata or author names fixed, journal titles standardized, or asks to check whether their working papers got published — even if they only say something vague like 'tidy up my library' or 'I added a few articles, sort them out'."
+description: "Audit or organize a Zotero library, file new papers, normalize tags and metadata, deduplicate records, or check working-paper publication status. 用于 Zotero 文库整理和元数据核查。Reading sources for a paper or grant and checking manuscript citations alone do not require library maintenance."
 ---
 
 # Zotero Librarian
+
+For an audit alone, return findings and stop. Generate a reviewable Zotero maintenance script only for requested library changes. A reference to a collection, DOI or .bib file while assessing research does not authorize changing the library.
 
 Maintain a research library that stays consistent as it grows. The core problem: Zotero imports arrive with inconsistent metadata (PDF-scraped titles, ALL-CAPS authors, journal names with and without "The"), and new papers pile up unfiled. Manual cleanup does not scale past a few hundred items; blind bulk edits corrupt good data.
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "Conference LaTeX Slides"
   short_description: "Build rigorous academic Beamer talks"
-  default_prompt: "Use $build-conference-latex-slides to create or revise an academic conference Beamer deck and verify the compiled result."
+  default_prompt: "用 $build-conference-latex-slides 处理这次学术报告，按要求区分审阅、讲稿和制作或修改幻灯片。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "经金基金选题与申报"
+  short_description: "凝练经金基金科学问题，核对政策依据、在研项目、研究基础与申请草稿"
+  default_prompt: "用 $econ-fin-grants 审核这份基金构想的政策依据、科学问题、文献增量和可行性。"

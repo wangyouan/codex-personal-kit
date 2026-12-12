@@ -1,0 +1,4 @@
+interface:
+  display_name: "经济金融实证分析"
+  short_description: "按研究设计和项目环境选择 Stata、R 或 Python，完成实证与复现"
+  default_prompt: "用 $econ-fin-empirical 按现有数据、代码和任务要求选择合适的软件，只完成我指定的实证工作。"

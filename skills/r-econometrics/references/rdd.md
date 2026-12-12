@@ -1,10 +1,6 @@
 # Regression discontinuity
 
-## Assignment and local population
-
-Verify the running variable, cutoff, treatment assignment direction, sharp/fuzzy compliance, and whether other rules change at the same cutoff. The design identifies a local effect, not automatically the full-sample ATE. Preserve the running-variable units; rescaling affects reported bandwidths.
-
-Inspect support on both sides, mass points/discrete scores, heaping, sorting and missingness. Use local polynomial estimation rather than defaulting to a high-order global polynomial.
+Use the [shared RDD design](../../econ-fin-empirical/references/rdd.md) for identification, sorting, support, local interpretation and inference. Record cutoff, side assignment and units before forming input vectors. Examine support and mass points on either side. Density diagnostics depend on the eligible score distribution, which may differ from the outcome-complete sample.
 
 ## Maintained implementation
 
@@ -15,7 +11,7 @@ sharp <- rdrobust::rdrobust(y = rd_data$y, x = rd_data$running,
                             c = cutoff, p = 1, kernel = "triangular")
 summary(sharp)
 rdrobust::rdplot(y = rd_data$y, x = rd_data$running, c = cutoff)
-density <- rddensity::rddensity(X = rd_data$running, c = cutoff)
+density <- rddensity::rddensity(X = df$running[is.finite(df$running)], c = cutoff)
 summary(density)
 ```
 
@@ -23,10 +19,6 @@ For fuzzy treatment, establish a discontinuous first stage and the additional IV
 
 Report the point-estimate convention and robust bias-corrected inference explicitly. Do not combine an unqualified conventional estimate/SE with the robust p-value while presenting all as one conventional regression row. Preserve bandwidths, polynomial orders, kernel, cutoff, effective N on both sides and warnings.
 
-## Design checks
-
-Use bandwidth sensitivity, justified donut exclusions, predetermined-covariate continuity and placebo cutoffs to probe specific threats. Do not choose bandwidth or exclusions by statistical significance. A density-test nonrejection does not establish no manipulation; consider institutional sorting and discrete support.
-
-For geographic or multi-cutoff designs, local-randomization approaches, or very discrete scores, consult the appropriate specialized package and assumptions. They are not interchangeable applications of the standard one-dimensional continuity design.
+Inspect the installed version's output names and retain both sides' bandwidths, effective counts, mass-point warnings, estimates and inference. Record any differences between the estimation and density samples. Do not treat a density test as proof against sorting. For specialized RD designs check the actual package and assumptions.
 
 Primary source: [RD Packages and its maintained implementations](https://rdpackages.github.io/).

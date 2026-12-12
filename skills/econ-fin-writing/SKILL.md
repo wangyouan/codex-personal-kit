@@ -1,13 +1,13 @@
 ---
 name: econ-fin-writing
-description: Polish, rewrite, translate, structure, or referee-review economics, finance, accounting, and Chinese economics/management manuscripts. Use for titles, abstracts, introductions, policy motivation, contributions, results, and response letters; includes corpus-grounded Chinese writing for 经济研究 and 数量经济技术经济研究 and English JF/JFE/RFS/AER/QJE/TAR registers. Supports manuscript passages and local .tex, .md, .txt, .docx, and .pdf files while preserving claims, citations, equations, and numbers.
+description: "Write, structure, polish or translate economics, finance, accounting and management manuscripts. 中文论文的政策动机、制度机制与政策含义，英文论文的理论贡献、文献定位与竞争解释。Use for manuscript sections, targeted critique, revision and referee responses, including 经济研究、数量经济技术经济研究 and JF/JFE/RFS/AER/QJE/TAR. Formal manuscript reviews belong to academic-paper-reviewer."
 ---
 
 # Econ-Fin-Writing
 
 This shared Agent Skill is compatible with both Claude Code and Codex. Keep its core workflow platform-neutral; `agents/openai.yaml` is optional Codex UI metadata and Claude Code may ignore it.
 
-Write, polish, review, and respond to referees in the field-specific register of leading economics, finance, accounting, and Chinese economics/management journals. Treat the bundled guidance as descriptive patterns, not copyable templates.
+Write, polish, critique and respond to referees in the field-specific register of leading economics, finance, accounting, and Chinese economics/management journals. Treat the bundled guidance as descriptive patterns, not copyable templates.
 
 ## Non-negotiable rules
 
@@ -21,13 +21,15 @@ Write, polish, review, and respond to referees in the field-specific register of
 
 ## Route the request
 
-Determine one field module and one primary task. If the target journal is stated, its field wins over the topic. If an unresolved ambiguity would materially change the revision, ask one concise question; otherwise state the assumption and proceed.
+Determine the intended deliverable and audience before using the language of the conversation. An English journal introduction discussed in Chinese still needs English contribution logic. A literal translation preserves emphasis. Reframe for a different outlet only when requested. For two audiences keep a common record of the facts, then write each argument separately.
+
+Use this skill for manuscript development, a local critique or an author response. A formal referee report or re-review goes to `academic-paper-reviewer` when available. Comparing research ideas without a manuscript belongs to `econ-fin-research-design`. Applications, including English summaries for Chinese grants, belong to `econ-fin-grants`. If only this skill is installed, keep the requested scope and evidence limits. Ask for clarification only when it would materially change the output.
 
 ### Choose one field module
 
 | Signal | Module to read |
 |---|---|
-| Chinese-language正文、摘要或中文目标期刊 | [中文经管](references/chinese-econ-mgmt.md) |
+| 中文论文、摘要或中文目标期刊，按目标文本判断 | [中文经管](references/chinese-econ-mgmt.md) |
 | Asset pricing, corporate finance, banking, investments, ESG-finance, market microstructure; JF/JFE/RFS/JFQA/RoF/JCF; Management Science, SMJ, or AMJ | [English Finance](references/english-finance.md) |
 | Micro, macro, labor, public, trade, development, IO, structural or reduced-form causal work; AER/QJE/JPE/Econometrica/REStud/RESTAT/AEJ/JPubE | [English Economics](references/english-economics.md) |
 | Financial reporting, disclosure, audit, tax, managerial or agency accounting; TAR/JAR/JAE/RAST/CAR/JATA | [English Accounting](references/english-accounting.md) |
@@ -49,12 +51,12 @@ Read the selected field module completely before drafting or revising.
 | Task | Additional reference |
 |---|---|
 | Polish, rewrite, tighten, or translate | Read [Naturalness and style audit](references/ai-fingerprint-defense.md) |
-| Review or referee report | Use the selected field module's “Referee lens” |
+| Focused manuscript critique | Use the selected field module's “Referee lens” at the requested scope |
 | Referee response or response letter | Read [Referee response](references/referee-response.md) |
 | Section structure, transitions, or paper skeleton | Use the selected field module's section architecture |
-| Motivation, identification, contribution, or phrase alternatives | Read [Project phrasebook](references/project-phrasebook.md) when the topic matches |
+| Frame or assess motivation, policy relevance, theory, literature positioning or contributions | Read [Paper contribution and audience](references/contribution.md). For topic-specific wording only, consult [Project phrasebook](references/project-phrasebook.md) when it matches |
 | Identification-section prose or interpretation of IV, DiD, RDD, synthetic control, or causal ML | Read [Method-specific empirical narrative](references/method-specific-empirical-narrative.md) |
-| Economics, finance, or accounting referee report | Also read [Verified referee comments](references/verified-referee-comments.md) |
+| Substantive referee comments, response or revision plan | Also read [Verified referee comments](references/verified-referee-comments.md) |
 
 Load only the selected field module and the task references that are needed. Do not load every reference by default.
 
@@ -91,7 +93,7 @@ Keep polishing distinct from refereeing. A request to strengthen a Chinese manus
 3. Use terminology conventional in the target field and journal.
 4. Avoid adding a literature gap, causal claim, contribution, or mechanism absent from the source.
 
-### Review as a referee
+### Focused critique or standalone referee report when explicitly requested
 
 1. Separate substantive concerns from writing concerns.
 2. Anchor each major comment to evidence in the manuscript and explain why it matters.

@@ -1,10 +1,6 @@
 # Panel models and inference
 
-## Identification and data
-
-Check unique unit-period keys and missing IDs before indexing a panel. Explain balanced versus unbalanced coverage and attrition. Unit FE remove time-invariant heterogeneity, not all endogeneity. A regressor constant within the absorbed FE has no separately identified slope. FE interactions and regressor interactions are different specifications.
-
-Covariance choices follow assignment and residual dependence. Firm observations exposed to a state policy may require state-level clustering; firm clustering is not sufficient merely because the dataset is firm-year. Record number of clusters and treated clusters. For few independent clusters consider design-appropriate randomization inference, wild cluster bootstrap, or bias-corrected small-sample methods, with their assumptions; adding another cluster dimension is not a generic cure.
+See [shared panel and inference checks](../../econ-fin-empirical/references/panel.md) for identification, dependence and estimator choice. In an R-only installation check variation after absorption, selection into the estimation sample, cluster counts and whether small-sample inference is appropriate. Choose covariance from assignment and dependence. Never infer the cluster level just from the panel key.
 
 ## Established R calls
 

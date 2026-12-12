@@ -1,5 +1,5 @@
 interface:
   display_name: "Stata Regression Workflow"
   short_description: "Run Stata regressions and inspect batch logs."
-  default_prompt: "Use $stata-regression-workflow to run the requested Stata do-file and inspect its log."
+  default_prompt: "用 $stata-regression-workflow 按指定范围处理 Stata 程序或日志，区分只读核查和实际执行。"
 

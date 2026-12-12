@@ -1,6 +1,6 @@
 ---
 name: r-econometrics
-description: Implement and audit applied econometric designs in R, including panel fixed effects, IV/2SLS, difference-in-differences and staggered event studies, and sharp/fuzzy RDD. Use for estimator selection, identification diagnostics, R regression code, or reproduction of empirical results. Includes extension routing for synthetic control, synthetic DiD, DML and causal forests; manuscript polishing alone belongs to econ-fin-writing.
+description: "R-specific econometric implementation and audit for R projects or an explicit R target. Includes fixest, ivreg, did, rdrobust and extensions. Use econ-fin-empirical for method decisions across software."
 metadata:
   version: "1.0.0"
 ---
@@ -8,6 +8,8 @@ metadata:
 # R Econometrics
 
 A self-maintained methods package for this personal kit. Read the project's design and code before choosing an estimator. Preserve the user's target estimand and audit-versus-edit scope. This package draws workflow ideas from Barrios but its instructions and examples are newly authored; no Barrios R file or embedded script is installed.
+
+Use the [shared method index](../econ-fin-empirical/SKILL.md#计量方法) for design and interpretation when installed. Then use the relevant R reference below. In a review or code-only task stop before estimation or writing results. For a standalone installation use the local checks and preserve the requested sample, estimand and inference.
 
 ## Route to the relevant method
 
