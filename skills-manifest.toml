@@ -6,6 +6,16 @@ source_of_truth = "github"
 # from an immutable upstream ref. Archived entries are deliberately never installed.
 
 [[skill]]
+name = "research-orchestrator"
+mode = "vendor"
+source_path = "skills/research-orchestrator"
+install_name = "research-orchestrator"
+source_repo = "wangyouan/codex-personal-kit"
+source_ref = "main"
+exportable = true
+post_install = "Python 3.10+ for bounded delegation and local CSV operations. Configure Antigravity for Gemini Helium execution. Review routes exclude Flash. Personal DeepSeek Pro is opt-in, directly or via native Claude Code. Configure credentials, fallback CLIs and local Ollama separately on each machine."
+
+[[skill]]
 name = "econ-fin-research-design"
 mode = "vendor"
 source_path = "skills/econ-fin-research-design"

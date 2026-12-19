@@ -5,10 +5,31 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 
 SKILL = Path(__file__).resolve().parents[1] / "skills/econ-fin-grants"
+spec = importlib.util.spec_from_file_location("drawio_desktop", SKILL / "scripts/drawio_desktop.py")
+desktop = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(desktop)
+
+
+class DesktopDiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.paths = [Path("restricted/draw.io.exe"), Path("local/draw.io.exe")]
+        self.enterContext(patch.object(desktop, "os", SimpleNamespace(name="nt")))
+        self.enterContext(patch.object(desktop, "which", return_value=None))
+        self.enterContext(patch.object(desktop, "_windows_candidates", return_value=self.paths))
+
+    def test_denied_candidate_does_not_hide_later_installation(self):
+        with patch.object(Path, "is_file", side_effect=[PermissionError(), True]):
+            self.assertEqual(desktop.find_desktop(), str(self.paths[1]))
+
+    def test_unreadable_candidates_allow_offline_fallback(self):
+        with patch.object(Path, "is_file", side_effect=[PermissionError(), OSError()]):
+            self.assertIsNone(desktop.find_desktop())
 
 
 @unittest.skipUnless(importlib.util.find_spec("PIL"), "PNG checks need Pillow")

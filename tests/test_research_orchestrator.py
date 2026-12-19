@@ -1,0 +1,451 @@
+"""Offline route, protocol, and disclosure checks. Never launch a CLI or HTTP request."""
+
+from contextlib import redirect_stdout
+from io import BytesIO, StringIO
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills/research-orchestrator/scripts"
+sys.path.insert(0, str(SCRIPTS))
+try:
+    import cli_workers as cli
+    import delegate
+finally:
+    sys.path.pop(0)
+
+ANSWER = {"text": "7", "input_tokens": 42, "output_tokens": 1}
+BRIEF = "计算 23−16。\n只用简报。"
+
+
+def quota():
+    groups = [{"buckets": [{"id": f"{pool}-{w}", "window": w, "remaining_fraction": 0.6}
+                           for w in ("weekly", "5h")]} for pool in ("3p", "gemini")]
+    return {"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": groups}}}
+
+
+def stream(step, model=None):
+    return "\n".join(json.dumps(item) for item in (
+        {"event": "init", "init": {"model": model}},
+        {"event": "step_update", "step_update": step},
+        {"event": "result", "result": {"status": "SUCCESS", "response": "7",
+                                      "usage": {"input_tokens": 42, "output_tokens": 1}}},
+    ))
+
+
+class RoutingTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, {}, clear=True))
+        self.run = self.enterContext(patch.object(cli, "_run", return_value=(0, json.dumps(quota()))))
+        self.http = self.enterContext(patch.object(delegate, "request_text", return_value=ANSWER))
+        self.catalog = self.enterContext(patch.object(delegate, "read_xmu_models",
+                                                    return_value=set(delegate.XMU_MODELS.values())))
+        self.read_brief = delegate._brief
+        self.brief = self.enterContext(patch.object(delegate, "_brief", return_value=BRIEF))
+
+    def invoke(self, *args, ok=True):
+        output = StringIO()
+        with redirect_stdout(output):
+            code = delegate.main(list(args))
+        self.assertEqual(code, 0 if ok else 1, output.getvalue())
+        return json.loads(output.getvalue())
+
+    def test_preview_and_check_do_not_read_or_delegate(self):
+        self.assertEqual(self.invoke()["status"], "preview")
+        self.run.assert_not_called()
+        report = self.invoke("--providers", "agy-gemini,agy-claude,xmu,codebuddy", "--check")
+        self.run.assert_called_once()
+        self.assertEqual(self.run.call_args.args[1:3], (["usage", "--json"], ""))
+        self.assertEqual([r["status"] for r in report["routes"]],
+                         ["ready", "ready", "quota_unreported", "quota_unreported"])
+        self.assertTrue(report["routes"][2]["listed"])
+        self.brief.assert_not_called()
+        self.http.assert_not_called()
+
+    def test_default_local_and_no_implicit_escalation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.invoke("--apply", "--output", str(Path(tmp) / "out.txt"))["provider"], "ollama")
+        self.http.assert_called_once()
+        self.http.reset_mock()
+        self.brief.reset_mock()
+        for name in ("xmu", "ollama,agy-claude", "codebuddy", "ollama,ollama", "unknown"):
+            self.invoke("--providers", name, "--apply", ok=False)
+        os.environ["RESEARCH_WORKER"] = "1"
+        self.invoke("--apply", ok=False)
+        self.run.assert_not_called()
+        self.http.assert_not_called()
+        self.brief.assert_not_called()
+
+    def test_agy_explicit_refusals_try_next_once_without_usage_calls(self):
+        self.run.side_effect = [
+            (1, json.dumps({"event": "result", "result": {"status": "ERROR",
+                                                        "error": {"code": code}}}))
+            for code in ("RESOURCE_EXHAUSTED", "rate_limit_exceeded")
+        ]
+        report = self.invoke("--providers", "agy-claude,agy-gemini,ollama", "--scope", "public", "--apply")
+        self.assertEqual([r["status"] for r in report["routes"]], ["quota", "rate_limited", "success"])
+        self.assertEqual(report["provider"], "ollama")
+        self.assertEqual(self.run.call_count, 2)
+        for call in self.run.call_args_list:
+            self.assertIn("--model", call.args[1])
+            self.assertNotIn("usage", call.args[1])
+        self.http.assert_called_once()
+        self.assertNotIn(BRIEF, json.dumps(report, ensure_ascii=False))
+
+    def test_partial_duplicate_disabled_and_invalid_windows(self):
+        for change in (None, "duplicate", True, "1", float("nan"), -1, 2, 0, 0.099, 0.10):
+            with self.subTest(change=change):
+                data = quota()
+                buckets = data["command"]["data"]["groups"][1]["buckets"]
+                if change is None:
+                    buckets.pop()
+                elif change == "duplicate":
+                    buckets.append(buckets[1])
+                else:
+                    buckets[1]["remaining_fraction"] = change
+                status = cli.check_quota(data, "agy-gemini")["status"]
+                self.assertEqual(status, {0: "quota", 0.099: "ready", 0.10: "ready"}.get(change, "quota_unknown"))
+        buckets[0].update(disabled=True, remaining_fraction=1)
+        self.assertEqual(cli.check_quota(data, "agy-gemini")["status"], "quota")
+        buckets[0].update(disabled=False, remaining_fraction=0.01)
+        self.assertEqual(cli.check_quota(data, "agy-gemini")["status"], "ready")
+
+    def test_diagnostic_failure_does_not_block_a_later_request(self):
+        self.run.return_value = 1, "not-json"
+        report = self.invoke("--check", "--providers", "agy-claude")
+        self.assertEqual(report["routes"][0]["status"], "quota_unknown")
+        self.run.return_value = 0, stream({"step_type": "agent_response"})
+        self.assertEqual(self.invoke("--scope", "public", "--providers", "agy-claude", "--apply")["text"], "7")
+        self.assertEqual(self.run.call_count, 2)
+
+    def test_stdin_single_message_and_scoped_settings(self):
+        self.run.return_value = 0, stream({"step_type": "agent_response"})
+        self.run.reset_mock()
+        report = self.invoke("--providers", "agy-gemini,ollama", "--scope", "public", "--apply")
+        self.assertEqual(report["text"], "7")
+        self.assertEqual(report["input_tokens"], 42)
+        _, args, body, _ = self.run.call_args.args
+        self.assertNotIn(BRIEF, str(args))
+        self.assertNotIn("-p", args)
+        self.assertEqual(len(body.splitlines()), 1)
+        self.assertIn(BRIEF, json.loads(body)["message"]["content"])
+        settings = json.loads(args[args.index("--settings") + 1])
+        self.assertIs(settings["useG1Credits"], False)
+        self.assertIn("command(*)", settings["permissions"]["deny"])
+        self.http.assert_not_called()
+
+    def test_no_retry_on_tools_partial_or_ambiguous_errors(self):
+        for raw in (stream({"step_type": "tool_call", "tool_name": "read"}),
+                    stream({"step_type": "agent_response", "subagent_info": {"name": "x"}}),
+                    '{"event":"init"}', 'untrusted failure text quota 429'):
+            self.run.return_value = 0, raw
+            result = self.invoke("--providers", "agy-gemini,ollama", "--scope", "approved", "--apply", ok=False)
+            self.assertEqual(result["status"], "stopped")
+            self.assertNotIn("untrusted", str(result))
+        self.http.assert_not_called()
+
+    def test_codebuddy_and_confirmed_quota_fallback(self):
+        result = {"type": "result", "is_error": False, "result": "ok", "modelUsage": {"minimax-m4": {}}}
+        self.run.return_value = 0, '{"type":"system"}\n' + json.dumps(result)
+        args = ["--providers", "codebuddy,ollama", "--scope", "public", "--apply"]
+        self.assertEqual(self.invoke(*args)["provider"], "codebuddy")
+        _, flags, body, _ = self.run.call_args.args
+        self.assertEqual(flags[flags.index("--tools") + 1], "")
+        self.assertIn(BRIEF, body)
+        self.http.assert_not_called()
+        result.update(is_error=True, error={"code": 429})
+        self.run.return_value = 1, json.dumps(result)
+        self.assertEqual(self.invoke(*args)["provider"], "ollama")
+
+    def test_codebuddy_review_targets_strong_models(self):
+        for role in ("review", "theory", "code", "writing"):
+            order = [r["model"] for r in self.invoke("--scope", "public", "--role", role)["routes"]]
+            self.assertIn("kimi-k3.1-pro", order)
+            self.assertIn("minimax-m4", order)
+            self.assertNotIn("hy4flash-free", order)
+            for route in ("codebuddy-free", "codebuddy-kimi,codebuddy-free"):
+                result = self.invoke("--scope", "approved", "--role", role, "--providers", route, "--apply", ok=False)
+                self.assertEqual(result["status"], "invalid_request")
+        self.run.assert_not_called()
+        self.brief.assert_not_called()
+        self.run.side_effect = [
+            (1, json.dumps({"type": "result", "is_error": True, "error": {"code": "quota_exceeded"}})),
+            (0, json.dumps({"type": "result", "is_error": False, "result": "review", "modelUsage": {"minimax-m4": {}}}))
+        ]
+        answer = self.invoke("--scope", "public", "--role", "review",
+                             "--providers", "codebuddy-kimi,codebuddy", "--apply")
+        self.assertEqual(answer["provider"], "codebuddy")
+        self.assertEqual([r["model"] for r in answer["routes"]], ["kimi-k3.1-pro", "minimax-m4"])
+        self.assertEqual(self.run.call_count, 2)
+        self.http.assert_not_called()
+
+    def test_personal_model_is_explicit_only_and_never_retried_via_other_client(self):
+        for role in delegate.ROLES:
+            self.assertFalse(set(delegate.PUBLIC[role]) & delegate.PERSONAL.keys())
+        for provider in delegate.PERSONAL:
+            for scope in ("campus", "local"):
+                result = self.invoke("--scope", scope, "--providers", provider, "--apply", ok=False)
+                self.assertEqual(result["status"], "scope_denied")
+        args = ["--scope", "approved", "--role", "code", "--apply", "--providers"]
+        result = self.invoke(*args, "deepseek-pro,claude-deepseek", ok=False)
+        self.assertEqual(result["status"], "invalid_request")
+        self.brief.assert_not_called()
+        self.http.side_effect = [RuntimeError("quota"), ANSWER]
+        result = self.invoke(*args, "deepseek-pro,xmu-m4")
+        self.assertEqual(result["provider"], "xmu-m4")
+        self.assertEqual(self.http.call_args_list[0].args[:2], ("deepseek-pro", "deepseek-v4-pro"))
+        self.run.assert_not_called()
+        self.catalog.assert_not_called()
+
+    def test_separate_approved_reviews_have_independent_routes(self):
+        for provider, model in (("codebuddy-kimi", "kimi-k3.1-pro"), ("codebuddy", "minimax-m4")):
+            self.run.return_value = 0, json.dumps({"type": "result", "is_error": False, "result": model,
+                                                  "modelUsage": {model: {}}})
+            args = ["--scope", "approved", "--role", "review", "--providers", provider, "--apply"]
+            result = self.invoke(*args)
+            self.assertEqual(result["text"], model)
+            self.assertEqual(len(result["routes"]), 1)
+            self.assertEqual(self.run.call_args.args[-1], 240)
+            self.invoke(*args, "--timeout", "60")
+            self.assertEqual(self.run.call_args.args[-1], 60)
+        self.assertEqual(self.run.call_count, 4)
+        self.http.assert_not_called()
+        self.catalog.assert_not_called()
+
+    def test_http_fallback_only_for_known_conditions(self):
+        args = ["--providers", "xmu,ollama", "--scope", "approved", "--apply"]
+        for reason in ("auth", "timeout", "invalid", "truncated", "sensitive raw error"):
+            self.http.side_effect = RuntimeError(reason)
+            result = self.invoke(*args, ok=False)
+            self.assertNotIn("sensitive", str(result))
+            self.assertEqual(len(result["routes"]), 1)
+        self.http.side_effect = [RuntimeError("quota"), ANSWER]
+        self.assertEqual(self.invoke(*args)["provider"], "ollama")
+
+    def test_public_roles_select_the_expected_first_model_and_stop(self):
+        expected = {"execute": "gemini-helium-high", "organize": "gemini-helium-medium",
+                    "code": "gemini-helium-high", "data": "gemini-helium-xhigh",
+                    "review": "minimax-m4", "check": "mm-m4", "code-review": "minimax-m4",
+                    "theory": "gemini-4-neon-high", "writing": "glm-5.4", "email": "glm-5.4",
+                    "english": "claude-sonnet-5-5-low", "extract": "gemini-helium-low",
+                    "bulk": "deepseek-v4.1-flash"}
+        self.assertEqual(set(expected), set(delegate.ROLES))
+        for role, model in expected.items():
+            with self.subTest(role=role):
+                self.run.reset_mock()
+                self.http.reset_mock()
+                self.run.return_value = (0, json.dumps({"type": "result", "is_error": False,
+                    "result": "ok", "modelUsage": {model: {}}}) if model in ("minimax-m4", "glm-5.4")
+                    else stream({"step_type": "agent_response"}, model))
+                args = [] if role == "execute" else ["--role", role]
+                result = self.invoke("--scope", "public", *args, "--apply")
+                if role in ("email", "writing"):
+                    self.assertEqual(result["provider"], "codebuddy-glm")
+                self.assertEqual(result["role"], role)
+                self.assertEqual(result["routes"][0]["model"], model)
+                self.assertEqual(len(result["routes"]), 1)
+                self.assertEqual(self.run.call_count + self.http.call_count, 1)
+                if self.run.called:
+                    flags = self.run.call_args.args[1]
+                    self.assertEqual(flags[flags.index("--model") + 1], model)
+                else:
+                    self.assertEqual(self.http.call_args.args[1], model)
+                    self.assertEqual(self.http.call_args.kwargs["max_tokens"], 2048)
+                self.catalog.assert_not_called()
+
+    def test_no_flash_review_even_as_fallback_or_on_campus(self):
+        for role in ("review", "theory", "code-review", "check", "code", "email", "writing", "english"):
+            for scope in ("public", "campus", "local"):
+                report = self.invoke("--scope", scope, "--role", role)
+                self.assertFalse(any("flash" in route["model"] for route in report["routes"]))
+            for provider in ("xmu", "xmu-deepseek", "codebuddy-free"):
+                self.invoke("--scope", "approved", "--role", role, "--providers", "codebuddy," + provider,
+                            "--apply", ok=False)
+        self.run.assert_not_called()
+        self.http.assert_not_called()
+        self.brief.assert_not_called()
+
+    def test_helium_permissions_identity_and_no_implicit_fallback(self):
+        for scope in ("campus", "local"):
+            self.assertEqual(self.invoke("--providers", "agy-helium", "--scope", scope, "--apply",
+                                         ok=False)["status"], "scope_denied")
+        self.invoke("--scope", "approved", "--providers", "agy-helium,agy-helium-high", "--apply", ok=False)
+        self.run.assert_not_called()
+        for model in (None, "gemini-4-neon-low"):
+            self.run.return_value = 0, stream({"step_type": "agent_response"}, model)
+            report = self.invoke("--scope", "public", "--apply", ok=False)
+            self.assertEqual(report["routes"][0]["status"], "invalid")
+            self.assertEqual(len(report["routes"]), 1)
+        self.http.assert_not_called()
+        with self.assertRaisesRegex(RuntimeError, "invalid"):
+            cli.request_cli("agy-helium", "gemini-4-neon-low", BRIEF, 30)
+
+    def test_csv_uses_local_values_and_rejects_unsupported_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "confidential.csv"
+            path.write_text("group,amount\nprivate01,11\nprivate01,-11\n", encoding="utf-8")
+            out = Path(tmp) / "result.csv"
+            self.brief.side_effect = self.read_brief
+            job = Path(tmp) / "job.txt"
+            job.write_text("Group by group and sum amount", encoding="utf-8")
+            args = ["--scope", "public", "--table", str(path), "--output", str(out), "--apply"]
+            self.invoke(*args, "--input", str(path), ok=False)
+            self.run.assert_not_called()
+            with patch.object(delegate, "request_cli", return_value={"text": '{"op":"run"}'}) as ask:
+                self.assertEqual(self.invoke(*args, "--input", str(job), ok=False)["status"], "table_failed")
+                self.assertFalse(out.exists())
+                ask.return_value = {"text": '{"op":"group","by":["group"],"sum":["amount"]}'}
+                report = self.invoke(*args, "--input", str(job))
+                self.assertEqual(report["table"]["output_rows"], 1)
+                self.assertIn("private01,0", out.read_text(encoding="utf-8-sig"))
+                self.assertNotIn("private01", str(report) + str(ask.call_args_list))
+                self.assertNotIn(str(path), str(ask.call_args_list))
+                self.invoke(*args, "--input", str(job), ok=False)
+                self.assertEqual(ask.call_count, 2)
+            self.http.assert_not_called()
+
+    def test_scopes_cannot_expand_on_low_quota(self):
+        for other in ("xmu-m4", "xmu-glm", "xmu-deepseek", "agy-claude", "codebuddy"):
+            result = self.invoke("--scope", "campus", "--providers", "xmu," + other, "--apply", ok=False)
+            self.assertEqual(result["status"], "scope_denied")
+        self.invoke("--scope", "approved", "--apply", ok=False)
+        self.brief.assert_not_called()
+        with tempfile.TemporaryDirectory() as tmp:
+            args = ["--scope", "campus", "--apply", "--output"]
+            self.assertEqual(self.invoke(*args, str(Path(tmp) / "one.txt"))["provider"], "xmu")
+            self.assertEqual(self.http.call_args.args[1], "glm-5.3-flash-local")
+            self.http.side_effect = [RuntimeError("quota"), ANSWER]
+            self.assertEqual(self.invoke(*args, str(Path(tmp) / "two.txt"))["provider"], "ollama")
+        self.run.assert_not_called()
+        self.catalog.assert_not_called()
+
+    def test_whole_campus_pool_skipped_on_quota_then_agy_directly(self):
+        self.http.side_effect = RuntimeError("quota")
+        self.run.return_value = 0, stream({"step_type": "agent_response"})
+        result = self.invoke("--providers", "xmu-m4,xmu-glm,agy-claude", "--scope", "public", "--role", "review", "--apply")
+        self.assertEqual([r["status"] for r in result["routes"]], ["quota", "skipped_quota", "success"])
+        self.assertEqual(result["provider"], "agy-claude")
+        self.http.assert_called_once()
+        self.catalog.assert_not_called()
+        self.run.assert_called_once()
+        self.assertIn("--model", self.run.call_args.args[1])
+
+    def test_model_limit_or_absence_only_skips_that_model(self):
+        for cause in ("rate_limited", "unavailable"):
+            self.http.side_effect = [RuntimeError(cause), ANSWER]
+            result = self.invoke("--scope", "public", "--role", "writing", "--providers", "xmu-glm,xmu-m4", "--apply")
+            self.assertEqual(result["provider"], "xmu-m4")
+        self.catalog.assert_not_called()
+        self.run.assert_not_called()
+
+    def test_catalog_unavailable_has_no_bearing_on_live_tasks(self):
+        self.catalog.side_effect = RuntimeError("unavailable")
+        report = self.invoke("--check", "--providers", "xmu-m4")
+        self.assertEqual(report["routes"][0]["status"], "catalog_unavailable")
+        self.catalog.reset_mock()
+        self.assertEqual(self.invoke("--scope", "public", "--role", "check", "--apply")["provider"], "xmu-m4")
+        self.catalog.assert_not_called()
+
+    def test_stdin_plain_brief_goes_directly_to_primary(self):
+        self.brief.side_effect = self.read_brief
+        with patch.object(sys, "stdin") as pipe, patch.object(delegate, "read_quota") as usage:
+            pipe.isatty.return_value = False
+            pipe.buffer = BytesIO(BRIEF.encode("utf-8"))
+            result = self.invoke("--scope", "public", "--role", "check", "--apply")
+            self.assertEqual(result["provider"], "xmu-m4")
+            self.http.assert_called_once()
+            self.assertIn(BRIEF, self.http.call_args.args[2])
+            usage.assert_not_called()
+            self.catalog.assert_not_called()
+
+    def test_legacy_metadata_cannot_become_a_prompt(self):
+        self.brief.side_effect = self.read_brief
+        with patch.object(sys, "stdin") as pipe:
+            pipe.isatty.return_value = False
+            pipe.buffer = BytesIO(b'{"group":"0","wallet":"0","as_of":0,"personal":"0"}\n' + BRIEF.encode())
+            self.invoke("--scope", "public", "--apply", ok=False)
+        self.http.assert_not_called()
+        self.run.assert_not_called()
+
+    def test_code_review_can_mention_legacy_field_names(self):
+        self.brief.side_effect = self.read_brief
+        with patch.object(sys, "stdin") as pipe:
+            pipe.isatty.return_value = False
+            source = '核对以下代码\nkeys = {"as_of", "personal", "wallet", "group"}'
+            pipe.buffer = BytesIO(source.encode())
+            self.assertEqual(self.invoke("--scope", "public", "--role", "code-review", "--providers", "xmu-m4", "--apply")["status"], "success")
+            self.assertIn(source, self.http.call_args.args[2])
+
+    def test_no_route_does_not_reuse_last_failure(self):
+        self.http.side_effect = [RuntimeError("quota"), RuntimeError("unavailable"), ANSWER]
+        result = self.invoke("--scope", "public", "--role", "check", "--providers", "xmu-m4,xmu-glm,ollama", "--apply", ok=False)
+        self.assertEqual(result["status"], "no_route")
+        self.assertEqual(self.http.call_count, 2)
+        result = self.invoke("--scope", "public", "--role", "check", "--apply")
+        self.assertEqual(result["provider"], "xmu-m4")
+
+    def test_explicit_check_scope_stays_local(self):
+        self.invoke("--scope", "local", "--check")
+        self.invoke("--scope", "local", "--check", "--providers", "xmu", ok=False)
+        self.catalog.assert_not_called()
+        self.run.assert_not_called()
+
+    def test_restricted_scope_requires_output_before_reading_anything(self):
+        for scope in ([], ["--scope", "local"], ["--scope", "campus"]):
+            self.assertEqual(self.invoke(*scope, "--apply", ok=False)["status"], "output_required")
+        self.brief.assert_not_called()
+        self.http.assert_not_called()
+        self.run.assert_not_called()
+
+    def test_private_reply_stays_in_new_file_and_cannot_be_overwritten(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "答复.txt"
+            self.http.return_value = {"text": "private fixture", "output_tokens": 12}
+            args = ["--scope", "campus", "--apply", "--output", str(path)]
+            result = self.invoke(*args)
+            self.assertEqual(path.read_text(encoding="utf-8"), "private fixture")
+            self.assertTrue(result["saved"])
+            self.assertNotIn("private fixture", str(result))
+            self.assertEqual(self.invoke(*args, ok=False)["status"], "invalid_output")
+            self.http.assert_called_once()
+
+    def test_private_output_failure_does_not_replay_the_request_or_print_text(self):
+        with tempfile.TemporaryDirectory() as folder, patch("builtins.open", side_effect=OSError):
+            self.http.return_value = {"text": "private fixture"}
+            result = self.invoke("--scope", "campus", "--apply", "--output",
+                                      str(Path(folder) / "result.txt"), ok=False)
+            self.assertEqual(result["status"], "output_failed")
+            self.assertNotIn("private fixture", str(result))
+            self.http.assert_called_once()
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_never_use_project_executable(self):
+        self.assertIsNone(cli._trusted_file("agy.exe"))
+        self.assertIsNone(cli._trusted_file(Path.cwd() / "skills-manifest.toml"))
+
+    def test_bounded_utf8_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.txt"
+            path.write_text(BRIEF, encoding="utf-8-sig")
+            self.assertEqual(delegate._brief(path), BRIEF)
+            for body in (b"", b"  ", b"\x00", b"\xff", b"a" * (delegate.MAX_BYTES + 1)):
+                path.write_bytes(body)
+                with self.assertRaises(ValueError):
+                    delegate._brief(path)
+
+    def test_child_has_no_research_keys_or_project_working_directory(self):
+        with patch.dict(os.environ, {"XMU_TOKEN_API_KEY": "<token>"}), \
+                patch.object(cli, "_program", return_value=["simulated"]), \
+                patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"ok")) as proc:
+            self.assertEqual(cli._run(False, [], BRIEF, 25), (0, "ok"))
+            opts = proc.call_args.kwargs
+            self.assertNotIn("XMU_TOKEN_API_KEY", opts["env"])
+            self.assertNotEqual(Path(opts["cwd"]), Path.cwd())
+            self.assertFalse(Path(opts["cwd"]).exists())
+            self.assertEqual(opts["input"], BRIEF.encode())

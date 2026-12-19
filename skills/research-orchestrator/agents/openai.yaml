@@ -1,0 +1,4 @@
+interface:
+  display_name: "研究协作与独立复核"
+  short_description: "由 Codex 统筹，Helium 主力执行，强模型独立审核并核对原始证据"
+  default_prompt: "用 $research-orchestrator 按资料权限分工，优先让 Helium 执行，由强模型独立复核，最后对照原始证据验收。"

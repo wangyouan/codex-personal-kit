@@ -41,7 +41,12 @@ def find_desktop():
             return path
     if os.name == "nt":
         for path in _windows_candidates():
-            if path.is_file():
+            try:
+                is_file = path.is_file()
+            except OSError:
+                # The installer may point to a location this process cannot inspect.
+                continue
+            if is_file:
                 return str(path)
     elif sys.platform == "darwin":
         for name in names:

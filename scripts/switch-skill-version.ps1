@@ -1,91 +1,75 @@
 #Requires -Version 7.0
-# Switch the two local installations captured during the v1.1.0 migration.
+# Only switch complete installations between verified local snapshots.
 param(
-    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0')][string]$Version,
+    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'sync.ps1')
+. (Join-Path $PSScriptRoot 'skill-snapshots.ps1')
 if ($Apply -and $DryRun) { throw 'Use either -Apply or -DryRun, not both.' }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $CodexHome = Resolve-PersonalKitHome $CodexHome $repoRoot
+Assert-PersonalKitPath (Join-Path $repoRoot 'skills-manifest.toml')
 $manifest = @(Select-PersonalKitSkill $repoRoot)
 $managed = @($manifest | Where-Object mode -eq 'vendor' | Select-Object -ExpandProperty install_name)
 $legacy = @($manifest | Where-Object { $_.mode -eq 'archive' -and $_.install_name -like 'nsfc-*' } |
     Select-Object -ExpandProperty install_name)
 $added = 'econ-fin-empirical','econ-fin-grants','econ-fin-research-design'
-$previous = @($managed | Where-Object { $_ -notin $added }) + $legacy
-
-function Test-KitFileMap($Actual, $Expected) {
-    if ($Actual.Count -ne $Expected.Count) { return $false }
-    foreach ($key in $Actual.Keys) {
-        if ($key -cnotin $Expected.Keys -or $Actual[$key] -ne $Expected[$key]) { return $false }
-    }
-    return $true
-}
-
-function Read-KitSnapshot([string]$Tag, [string[]]$Names) {
-    $base = Join-Path $CodexHome "archive/personal-kit/$Tag"
-    $receipt = Join-Path $base 'SHA256.json'
-    Assert-PersonalKitPath $receipt
-    if (![IO.File]::Exists($receipt)) { throw "Missing local snapshot receipt: $receipt" }
-    $record = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json -AsHashtable
-    $source = Join-Path $base 'skills'
-    $files = Get-PersonalKitFiles -Path $source -CheckPortable
-    if ($record.Version -cne $Tag -or $record.Files -isnot [Collections.IDictionary] -or
-        !(Test-KitFileMap $files $record.Files)) { throw "Snapshot verification failed: $Tag" }
-
-    # Only names in this release's manifest can become install targets.
-    $packages = @{}
-    foreach ($name in $Names) { $packages[$name] = @{} }
-    foreach ($key in $files.Keys) {
-        $name, $relative = $key -split '/', 2
-        if ($name -cnotin $Names -or !$relative) { throw "Unexpected snapshot file: $Tag/$key" }
-        $packages[$name][$relative] = $files[$key]
-    }
-    foreach ($name in $Names) {
-        if ('SKILL.md' -cnotin $packages[$name].Keys -or
-            !(Get-Item -LiteralPath (Join-Path $source "$name/SKILL.md")).Length) {
-            throw "Missing or empty entry: $Tag/$name"
-        }
-    }
-    return [pscustomobject]@{ Source = $source; Packages = $packages }
+$v11 = @($managed | Where-Object { $_ -ne 'research-orchestrator' })
+$releases = [ordered]@{
+    'v1.0.0' = @($v11 | Where-Object { $_ -notin $added }) + $legacy
+    'v1.1.0' = $v11
+    'v1.2.0' = $managed
 }
 
 if (!$Apply) { Write-Host "Preview $Version (pass -Apply to write)" }
-$old = Read-KitSnapshot 'v1.0.0' $previous
-$new = Read-KitSnapshot 'v1.1.0' $managed
-$from, $to = if ($Version -eq 'v1.0.0') { $new, $old } else { $old, $new }
+$snapshots = @{}
+foreach ($tag in $releases.Keys) {
+    $base = Join-Path $CodexHome "archive/personal-kit/$tag"
+    Assert-PersonalKitPath $base
+    if ($tag -ne $Version -and !(Test-Path -LiteralPath $base)) { continue }
+    $snapshots[$tag] = Read-KitSnapshot $base $tag $releases[$tag]
+}
+
+# Match the entire installation. A missing skill can look like an old release
+# if each package is compared independently.
+$current = @{}
+foreach ($name in ($managed + $legacy)) {
+    $files = Get-PersonalKitFiles -Path (Join-Path $CodexHome "skills/$name")
+    foreach ($key in $files.psbase.Keys) { $current["$name/$key"] = $files[$key] }
+}
+$matchesRelease = @($snapshots.Keys | Where-Object { Test-KitFileMap $current $snapshots[$_].Files })
+if (!$current.psbase.Count -and $Version -eq 'v1.2.0') {
+    $matchesRelease = @('empty')
+} elseif (!$matchesRelease.Count) {
+    throw "Local edits, mixed installation or missing source snapshot in $CodexHome. No changes made."
+}
+Write-Host "Installed: $($matchesRelease -join ', ') -> $Version"
+$to = $snapshots[$Version]
+$paths = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+foreach ($key in $current.psbase.Keys) { [void]$paths.Add($key) }
+foreach ($key in $to.Files.psbase.Keys) {
+    if ($current.ContainsKey($key) -and !$paths.Contains($key)) { throw "Path case mismatch: $key" }
+    [void]$paths.Add($key)
+}
 $changes = @(
-    foreach ($name in ($managed + $legacy)) {
-        $dir = Join-Path $CodexHome "skills/$name"
-        $current = Get-PersonalKitFiles -Path $dir
-        $before = $from.Packages[$name] ?? @{}
-        $after = $to.Packages[$name] ?? @{}
-        if (Test-KitFileMap $current $after) { continue }
-        if (!(Test-KitFileMap $current $before)) {
-            throw "Local edits or incomplete installation in $dir. Compare both snapshots before switching."
-        }
-        # Use the hashes we just checked, including for backup and rollback.
-        $paths = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
-        foreach ($key in $before.Keys) { [void]$paths.Add($key) }
-        foreach ($key in $after.Keys) {
-            if ($before.ContainsKey($key) -and !$paths.Contains($key)) { throw "Path case mismatch: $name/$key" }
-            [void]$paths.Add($key)
-        }
-        foreach ($key in $paths) {
-            if ($before[$key] -eq $after[$key]) { continue }
-            $action = if (!$before[$key]) { 'add' } elseif (!$after[$key]) { 'delete' } else { 'modify' }
-            Write-Host "[$action] skills/$name/$key"
-            [pscustomobject]@{
-                Relative = "skills/$name/$key"
-                Source = Join-Path $to.Source "$name/$key"
-                Target = Join-Path $dir $key
-                Old = $before[$key]
-                New = $after[$key]
-            }
+    foreach ($key in $paths) {
+        $old = $current[$key]
+        $new = $to.Files[$key]
+        if ($old -eq $new) { continue }
+        $target = Join-Path $CodexHome "skills/$key"
+        Assert-PersonalKitPath $target
+        if ([IO.Directory]::Exists($target)) { throw "Directory in the way of a file: $target" }
+        $action = if (!$old) { 'add' } elseif (!$new) { 'delete' } else { 'modify' }
+        Write-Host "[$action] skills/$key"
+        [pscustomobject]@{
+            Relative = "skills/$key"
+            Source = Join-Path $to.Source $key
+            Target = $target
+            Old = $old
+            New = $new
         }
     }
 )

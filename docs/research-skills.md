@@ -40,10 +40,11 @@
 
 ## 现有技能如何配合
 
-下表覆盖本次调整后的 25 个仓库自管包，包括兼容入口和辅助工具。研究设计、论文、基金和实证入口都能单独使用。交叉链接以技能目录为基准，缺少同级技能时按本入口的简要核查方式工作。
+下表覆盖 v1.2.0 候选版的 26 个仓库自管包，包括兼容入口和辅助工具。研究设计、论文、基金和实证入口都能单独使用。交叉链接以技能目录为基准，缺少同级技能时按本入口的简要核查方式工作。
 
 | 工作 | 技能 | 启动条件和职责 |
 |---|---|---|
+| 多人分工和交叉验证 | [research-orchestrator](../skills/research-orchestrator/SKILL.md) | Codex 统筹验收，授权范围内优先让 Gemini Helium 执行，GLM-5.4 拟稿，M4、GLM-5.4、Kimi 独立审阅。审核及备用禁用 Flash |
 | 选题、论文、基金 | `econ-fin-research-design`、`econ-fin-writing`、`econ-fin-grants` | 以上三个入口。比较题目、组织论证、申报辅导各有对应的交付物 |
 | 审稿 | `academic-paper-reviewer` | 正式报告、方法审阅与复审。只读原稿。局部写作建议无需启动多人模拟 |
 | 理论 | `theoretical-economics-orchestrator` | 要建正式模型、推导命题或组织理论项目时启用。解释理论贡献可以直接在写作中完成 |
@@ -60,7 +61,9 @@
 
 2026-12-12 调整前核对了仓库和本机目录。22 个自管技能和 8 个暂停维护的国自然技能逐文件一致，忽略 Python 缓存。外部登记的 17 项中，`academic-research-suite` 未找到本机入口，`humanizer` 和 15 个上下文工程技能有入口。存在入口不证明外部版本一致或运行时可用。论文审稿可以独立使用，不依赖未安装的流水线。外部通用写作工具不承担经金主张核查。
 
-[v1.1.0](releases.md) 暂停的八个国自然入口仍然归档，范围见[复核记录](skill-review-2026-12-12.md)。预算、代码、润色及两类绘图随 `$econ-fin-grants` 一起安装，见[模块来源和依赖](../skills/econ-fin-grants/references/sources.md)。`jf-writing-style-guide` 和 `csmar-proxy-download` 仍仅归档。清单变更须经安装才影响本机。
+[v1.1.0](releases.md) 暂停的八个国自然入口仍然归档，范围见[复核记录](skill-review-2026-12-12.md)。v1.2.0 候选版的预算、代码、润色及两类绘图随 `$econ-fin-grants` 一起安装，见[模块来源和依赖](../skills/econ-fin-grants/references/sources.md)。`jf-writing-style-guide` 和 `csmar-proxy-download` 仍仅归档。清单变更须经安装才影响本机。
+
+试用时可说“用 `$research-orchestrator`，从公开论文中提取两组两期均值，独立按组间差距变化复算 DID。优先用厦大额度，核对原文的因果措辞，不重跑回归。”若只需改句子或看一个系数，直接使用对应专业入口。
 
 ## 借鉴来源与取舍
 

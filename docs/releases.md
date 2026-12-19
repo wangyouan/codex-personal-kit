@@ -1,36 +1,76 @@
 # 技能版本与本机回退
 
-2026-12-12 为本轮整理前后各保留一个 Git 标签。清单 `[kit]` 中的 `version = 2` 表示清单格式，保持原值。
+最新正式标签为 v1.1.0。`main` 上的研究协作更新沿用 v1.2.0 候选快照名，仅供本机切换。清单 `[kit]` 中的 `version = 2` 表示清单格式，保持原值。
 
-| Git 标签 | 对应内容 | 当天的本机快照 |
+2026-12-19 的 `main` 含 26 个自管技能、427 个可移植文件。相较下表的 RC3 多了本地表格处理脚本。符合授权范围的执行任务优先交给 Gemini Helium，复核另行分工。详见[实测记录](helium-evaluation.md)和[当前路由](../skills/research-orchestrator/references/routing.md)。已保存的同名快照不会自动更新，切换前请核对内容。
+
+| 版本 | 对应内容 | 技能快照范围 |
 | --- | --- | --- |
+| v1.2.0 候选 RC3 | [研究协作与独立复核](../skills/research-orchestrator/SKILL.md)、[基金五个模块](../skills/econ-fin-grants/references/sources.md)、三版切换 | 26 个自管技能，426 个可移植文件。在隔离目录验证 |
 | [v1.1.0](https://github.com/wangyouan/codex-personal-kit/tree/v1.1.0) | [研究设计、基金、论文与审稿分工](research-skills.md)，[实证方法与软件选择](skill-routing.md)，8 个旧国自然包迁至 [archive](../archive/) | 25 个自管技能，367 个可移植文件 |
 | [v1.0.0](https://github.com/wangyouan/codex-personal-kit/tree/v1.0.0) | 本轮整合前的 `ac55ba1`。旧国自然包当时已暂停自动安装，这台电脑仍保留原有入口 | 22 个自管技能和 8 个旧国自然包，536 个可移植文件 |
 
 v1.1.0 新增 `econ-fin-research-design`、`econ-fin-grants` 和 `econ-fin-empirical`。实证入口共用 DID、IV、RDD 等方法说明，按任务选 Stata、R 或 Python。旧项目依赖的 `stata-runner`、`get-review-theme` 和 `check-review-alignment` 保留显式调用。
 
-## 在已保存快照的电脑上切换
+## v1.2.0 候选 RC3 的变化
 
-在 **v1.1.0 的仓库根目录**用 PowerShell 7 操作。先看预览，确认范围后再执行对应的 `-Apply`。无需切换 Git 分支。若 Codex 目录不在 `~/.codex`，给每条命令传入相同的 `-CodexHome`。
+- 合入 [f5cac3b](https://github.com/wangyouan/codex-personal-kit/commit/f5cac3b25e5de717f0347a21e7c42141f1feff5f) 的预算、申请代码、原稿润色、可编辑技术路线图与机制图。Windows 探测 draw.io 时会跳过不可读的安装路径。真正的导出失败仍需检查。旧国自然入口维持归档。
+- 新增 `research-orchestrator`。Codex 统一分工、核查结论。公开简报按任务优先直连厦大 M4、GLM-5.4 或 DeepSeek，受限材料按许可使用校内 GLM 或本机千问。RC3 取消常规派发前的额度和目录查询，直接执行，收到明确额度不足、限流或模型不可用错误时切换备用。CodeBuddy 审核用 Kimi K3.1 Pro 或 MiniMax M4。详见[调用与备用顺序](../skills/research-orchestrator/references/routing.md)。
+- 版本切换增加完整安装校验和首次安装路径。同步检查补充校园和 Google API 密钥的常见明文赋值。账号、模型文件及工具安装不随技能版本切换。
+
+### 候选版验证记录
+
+2026-12-12 在临时 Codex 主目录复制两份历史快照，依次试切 v1.1.0 → v1.2.0 → v1.0.0 → v1.1.0 → v1.2.0。每步逐文件 SHA-256 一致，系统技能测试文件未变。末次重装预览零改动。从完整 v1.1.0 升级涉及基金 56 个文件、研究协作 6 个文件。
+
+- Anaconda `codex` 的 Python 3.12 下通过 81 项测试和 26 个技能入口校验。`pwsh -NoProfile -File ./scripts/test-sync.ps1` 使用临时克隆检查安装、回备、首装、快照篡改、混装及三版间的双向切换。
+- 路线图、机制图均以随包样例生成并检查 PNG。桌面 draw.io 直接导出 PDF，内置渲染器产生的纯文字和形状 SVG 另用 Playwright 导出 PDF。两条路径均得到单页、文字可提取的结果。含 HTML 标签的桌面版 SVG 不交给内置转换器。
+- RC2 用虚构简报测试过四个厦大入口和本机千问。GLM-5.4 改写曾扩大研究对象范围，主助手仍须核对原文。RC3 直接用厦大 M4 复算，未查询余额或目录。额度用尽、限流及发送后断连均用离线模拟验证，本轮未用 AGY 生成内容。
+- RC3 的 CodeBuddy 整包初审超时，改为分文件独立审查。Kimi K3.1 Pro 检查派发与资料范围，MiniMax M4 检查错误处理。两者均用 `delegate.py` 实测复核通过，按返回事件核对模型。修复了双审示例缺少授权范围、成功回复被误判、旧字段名误拦审查代码、429 含明确账户额度不足时仍尝试同平台模型等问题。遇到超时与额度码冲突的响应时停止派发，避免重复发送。
+- `local` 和 `campus` 执行时要求 `--output` 指向本地新文件，避免在终端打印受限答复。仅限本机的材料仍须确认 Ollama 模型确实位于本机。
+
+### 2026-12-15 的工作树验证
+
+RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个入口。实测直连和 Claude Code 2.1.347 转接均返回 `deepseek-v4-pro`，CodeBuddy 2.191.3 返回 `minimax-m4`。用虚构样例核对过滤缺失值时是否保留零值，再由 Python 独立复算。Claude Code 初试出现连接重置，改用隔离的兼容接口配置后完成验证。未查询余额，未修改全局 Claude 配置。详见[个人 DeepSeek Pro](../skills/research-orchestrator/references/routing.md#个人-deepseek-pro)。
+
+## 从 v1.1.0 试用新版
+
+在**含新版脚本的仓库根目录**用 PowerShell 7 操作。以下命令分步执行，先看预览再决定是否执行对应的 `-Apply`。无需切换 Git 分支。若 Codex 目录不在 `~/.codex`，给每条命令传入相同的 `-CodexHome`。
 
 ```powershell
-# 回到整合前。会恢复 8 个旧国自然入口，并停用 3 个新入口。
-.\scripts\switch-skill-version.ps1 -Version v1.0.0 -DryRun
-.\scripts\switch-skill-version.ps1 -Version v1.0.0 -Apply
+# 现有安装应匹配 v1.1.0 快照，预期为零改动。
+.\scripts\switch-skill-version.ps1 -Version v1.1.0 -DryRun
+
+# 从当前工作树保存一次。已存在该版本时跳过这两条，先核对来源。
+.\scripts\save-skill-version.ps1 -Version v1.2.0 -DryRun
+.\scripts\save-skill-version.ps1 -Version v1.2.0 -Apply
+
+# 确认预览仅涉及基金和研究协作，再切换。
+.\scripts\switch-skill-version.ps1 -Version v1.2.0 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.0 -Apply
 ```
 
+保存只收录清单中自管技能的可移植文件，包含工作树中符合规则的未提交内容。先核对 Git 状态、源文件和版本，避免提前占用正式版本名。保存不更改已启用的技能，也不覆盖同名快照。再次启用已有版本只需切换。
+
+## 回退
+
 ```powershell
-# 重新启用整合版。会再次停用旧国自然入口。
+# 从 v1.2.0 退回 v1.1.0。停用研究协作入口，恢复此前的基金包。
 .\scripts\switch-skill-version.ps1 -Version v1.1.0 -DryRun
 .\scripts\switch-skill-version.ps1 -Version v1.1.0 -Apply
 ```
 
-- 快照位于 Codex 主目录下 `archive/personal-kit/<版本>/`，各有 `skills/` 和 `SHA256.json`。脚本先校验两份快照，再逐包比较。发现与两版都不一致的本机文件时会停止。先单独保存、核对这些改动。
+```powershell
+# 回到整合前。恢复 8 个旧国自然入口，停用 v1.1.0 及其后新增的入口。
+.\scripts\switch-skill-version.ps1 -Version v1.0.0 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.0.0 -Apply
+```
+
+- 快照位于 Codex 主目录下 `archive/personal-kit/<版本>/`，各有 `skills/` 和 `SHA256.json`。脚本校验已存在的各版快照及目标快照，本机受管范围须整体匹配其中一版。内容被改动、缺少源版本或混装时会停止。先另存并核对改动。哈希用于核查一致性，快照本身须取自可信来源。
 - 切换仅覆盖表内技能的可移植文件。被替换或移除的原件另存于 `backups/personal-kit/<批次>/`。空目录和缓存可能保留，是否停用以入口 `SKILL.md` 为准。系统及外部技能、规则、记忆、软件环境、仓库和远端均不随之切换。
 - 新开会话检查技能列表。试用旧版期间，在恢复新版前避免从新版仓库全量安装或回备，以免混用两版内容。
 
 ## 其他设备
 
-Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.0.0 v1.1.0` 比较版本。需要单独查看旧源码时用 `git worktree add --detach ../codex-personal-kit-v1.0.0 v1.0.0`，选择不存在的目标目录。
+Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.0.0 v1.1.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
 
-新克隆按[安装说明](../README.md#install-on-a-computer)操作。常规安装与回备会跳过归档包，无法重建旧电脑上额外安装的入口，也不会自动清理其他设备已有的旧入口。缺少任一快照时，切换脚本会停止。
+新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 v1.2.0 快照，再切换到 v1.2.0。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。

@@ -22,9 +22,10 @@ function Assert-PersonalKitPortableFile {
         $File.FullName -notmatch '[\\/]xmu-mail[\\/]references[\\/]credential-discovery\.md$') {
         throw "Non-portable file name detected: $($File.FullName)"
     }
-    $key = '(JOPLIN_(API_)?TOKEN|XMU_MAIL_PASSWORD|OPENAI_API_KEY|ANTHROPIC_API_KEY)'
+    $key = '(JOPLIN_(API_)?TOKEN|XMU_MAIL_PASSWORD|XMU_TOKEN_API_KEY|DEEPSEEK_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN)'
     $patterns = @(
-        ('^\s*(?:export\s+)?' + $key + '\s*='),
+        ('^\s*(?:export\s+|set\s+)?' + $key + '\s*='),
+        ('^\s*\$env:' + $key + '\s*=(?!\s*\$)'),
         ('\b' + $key + '["'']?\s*[:=]\s*["''](?!<token>["''])[^"'']+'),
         '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',
         '\b[A-Z]:\\Users\\'

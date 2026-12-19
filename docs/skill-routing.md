@@ -6,6 +6,7 @@
 
 | 想做什么 | 首选 | 分界 |
 |---|---|---|
+| 分工、交叉复核、切换备用模型 | [research-orchestrator](../skills/research-orchestrator/SKILL.md) | 允许外传的执行任务优先 Helium。按[实测与任务分档](helium-evaluation.md)选择强度，按[资料范围和角色](../skills/research-orchestrator/references/routing.md)直接调用。Codex 验收，复核另选模型。校内材料只走获准的校内或本机渠道 |
 | 比较研究问题、文献新意、数据可行性 | [econ-fin-research-design](../skills/econ-fin-research-design/SKILL.md) | 讨论机制可停在构想，正式模型交给理论技能 |
 | 中文或英文论文、回复审稿人 | [econ-fin-writing](../skills/econ-fin-writing/SKILL.md) | 中文强调制度与政策，英文强调理论预测和证据。原样翻译不重构主张 |
 | 基金选题、科学问题、研究基础和内部评阅 | [econ-fin-grants](../skills/econ-fin-grants/SKILL.md) | 同一选题可复用论文的事实，另核对年度指南、相近立项、政策需求和申请人积累 |
@@ -50,7 +51,7 @@
 
 ## 兼容、外部与暂停条目
 
-本次整理后清单为 **25 个自管包、17 个外部引用、10 个归档项**。前三个旧调用保留原执行路径与显式调用策略。外部引用保持原版本，旧国自然源码已移到 [archive](../archive/)。清单登记与本机可调用情况需要分开核对。
+v1.2.0 候选清单为 **26 个自管包、17 个外部引用、10 个归档项**。前三个旧调用保留原执行路径与显式调用策略。外部引用保持原版本，旧国自然源码已移到 [archive](../archive/)。清单登记与本机可调用情况需要分开核对。
 
 | 组别 | 名称与用途 |
 |---|---|
@@ -58,7 +59,7 @@
 | 外部写作与科研 | `humanizer` 仅供通用表达调整。`academic-research-suite` 已登记，本次未发现安装入口，个人工作流无需依赖它 |
 | 上下文 | `context-fundamentals` 基础、`context-degradation` 诊断、`context-compression` 压缩、`context-optimization` 优化 |
 | 记忆与文件 | `filesystem-context` 文件上下文、`memory-systems` 记忆系统、`latent-briefing` 智能体交接。与 Joplin 业务笔记、研究数据归档分开 |
-| 智能体开发 | `project-development` 项目设计、`tool-design` 工具设计、`multi-agent-patterns` 协作、`harness-engineering` 运行框架、`hosted-agents` 托管执行 |
+| 智能体开发 | `project-development` 项目设计、`tool-design` 工具设计、`multi-agent-patterns` 协作架构设计、`harness-engineering` 运行框架、`hosted-agents` 托管执行 |
 | 智能体评估与行为 | `evaluation`、`advanced-evaluation` 用于系统评测和模型评分，`bdi-mental-states` 用于智能体信念与意图建模。期刊审稿、基金自查分别走专用入口 |
 | 旧国自然 | `nsfc-abstract`、`nsfc-justification-writer`、`nsfc-research-content-writer`、`nsfc-research-foundation-writer`、`nsfc-qc`、`nsfc-reviewers`、`nsfc-ref-alignment`、`nsfc-length-aligner` 继续暂停安装及回备。本机旧入口已收入 [v1.0.0 快照](releases.md)。基金申请使用 `$econ-fin-grants` |
 | 仅归档 | `jf-writing-style-guide` 的常用写作任务由论文技能覆盖。`csmar-proxy-download` 保留下载流程记录，未启用 |
