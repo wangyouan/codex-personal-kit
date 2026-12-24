@@ -10,6 +10,8 @@ To capture intentional local changes, review the file list from `scripts/backup-
 
 ## Research entry points
 
+Delegation uses [role-specific output budgets](../skills/research-orchestrator/references/routing.md#输出预算). For a demanding task outside the review and theory roles use `--long` to preserve its role while allowing more time and a larger campus output request.
+
 The current manifest has 27 managed skills, 17 external references and 10 archived entries. Use [research-orchestrator](../skills/research-orchestrator/SKILL.md) for Codex-led delegation and evidence checks. Local preferences can reorder or narrow public routes and disable providers. English drafting uses Kimi followed by Neon High. GLM-5.4 drafts Chinese text. A clear quota, rate limit or availability error triggers a fallback within scope. CodeBuddy reviews use MiniMax M4, GLM-5.4 or Kimi K3.1 Pro. Flash is excluded from reviews. Personal DeepSeek Pro is available only by explicit selection, either directly or through Claude Code. The [routing guide](../skills/research-orchestrator/references/routing.md) explains these choices and optional diagnostics. Credentials and model files stay out of the kit. The external `multi-agent-patterns` reference covers system design.
 
 The [grant modules](../skills/econ-fin-grants/references/sources.md) cover budgets, application codes, language review, roadmaps and mechanism diagrams. Follow the [figure checks](../skills/econ-fin-grants/references/figures.md) for editable sources, export verification and vector PDFs. See [local version switching](releases.md) before replacing an existing installation.

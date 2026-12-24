@@ -1,4 +1,4 @@
-"""One non-streaming text request to a fixed endpoint. No retries or routing."""
+"""One bounded text request to a fixed endpoint. No retries or routing."""
 
 import http.client
 import json
@@ -27,6 +27,8 @@ _XMU_OWNERS = {
     XMU_MODELS["xmu-deepseek"]: "DeepSeek",
 }
 _MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+# A 32K-token stream can carry hundreds of bytes of JSON metadata per token.
+_MAX_STREAM_BYTES = 24 * 1024 * 1024
 _MAX_ERROR_BYTES = 16 * 1024
 _QUOTA_CODES = {
     "402", "insufficient_quota", "insufficient_user_quota", "insufficient_token_quota",
@@ -59,6 +61,15 @@ if ($cred -isnot [System.Management.Automation.PSCredential]) { exit 1 }
 
 class _Failure(Exception):
     """Only for internally assigned status codes."""
+
+
+class TruncatedReply(RuntimeError):
+    """Expose only a fixed cause and a sanitized count. Never carry partial text."""
+
+    def __init__(self, kind, count=None):
+        super().__init__("truncated")
+        self.kind = kind
+        self.output_tokens = _tokens(count)
 
 
 def _error_code(exc):
@@ -171,10 +182,67 @@ def _xmu_error(data, status):
     return None
 
 
+def _stream_result(raw, model):
+    """Assemble one XMU chat stream after the bounded read. No partial delivery."""
+    parts = []
+    usage = {}
+    reason = None
+    done = started = False
+    for line in raw.decode("utf-8-sig").split("\n"):
+        line = line.strip()
+        if not line or line.startswith(":"):
+            continue
+        if done or not line.startswith("data:"):
+            raise _Failure("invalid")
+        chunk = line[5:].strip()
+        if chunk == "[DONE]":
+            done = True
+            continue
+        try:
+            item = json.loads(chunk)
+        except ValueError:
+            raise _Failure("short_read") from None
+        if not isinstance(item, dict) or item.get("model", model) != model:
+            raise _Failure("invalid")
+        if item.get("error"):
+            # Never replay a request after generation has begun.
+            raise _Failure("failed" if started else (_xmu_error(item, 200) or "failed"))
+        if item.get("usage"):
+            usage = item["usage"]
+        choices = item.get("choices")
+        if choices == [] and item.get("usage"):
+            continue
+        if not isinstance(choices, list) or len(choices) != 1 or reason is not None:
+            raise _Failure("invalid")
+        started = True
+        choice = choices[0]
+        delta = choice.get("delta", {})
+        if (choice.get("index", 0) != 0 or not isinstance(delta, dict)
+                or delta.get("tool_calls") or delta.get("function_call")
+                or delta.get("role", "assistant") != "assistant"):
+            raise _Failure("invalid")
+        text = delta.get("content")
+        if text is not None:
+            if not isinstance(text, str):
+                raise _Failure("invalid")
+            parts.append(text)
+        reason = choice.get("finish_reason")
+    if not done or reason is None:
+        raise _Failure("short_read")
+    content = "".join(parts)
+    if len(content.encode("utf-8")) > _MAX_RESPONSE_BYTES:
+        raise _Failure("response_size")
+    return {"model": model, "usage": usage, "choices": [
+        {"finish_reason": reason, "message": {"content": content}}
+    ]}
+
+
 def _exchange(provider, path, deadline, payload=None):
     headers = {"Accept": "application/json"}
     body = None
     if payload is not None:
+        if payload.get("stream"):
+            headers["Accept"] = "text/event-stream, application/json"
         headers["Content-Type"] = "application/json; charset=utf-8"
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     # http.client does not use proxy settings or follow redirects.
@@ -201,8 +269,11 @@ def _exchange(provider, path, deadline, payload=None):
                 status = response.status
                 if status != 200 and (provider == "ollama" or status not in (400, 403, 429, 503)):
                     raise _Failure(_http_error(status, posting))
-                limit = _MAX_RESPONSE_BYTES if status == 200 else _MAX_ERROR_BYTES
-                overflow = "truncated" if status == 200 else _http_error(status, posting)
+                streaming = payload and payload.get("stream")
+                limit = _MAX_STREAM_BYTES if streaming else _MAX_RESPONSE_BYTES
+                if status != 200:
+                    limit = _MAX_ERROR_BYTES
+                overflow = "response_size" if status == 200 else _http_error(status, posting)
                 if response.length and response.length > limit:
                     raise _Failure(overflow)
                 raw = bytearray()
@@ -215,11 +286,19 @@ def _exchange(provider, path, deadline, payload=None):
                     raw.extend(block)
                 _remaining(deadline)
                 if response.length:
-                    raise _Failure(overflow)
+                    raise _Failure("short_read" if status == 200 else overflow)
+    except http.client.IncompleteRead:
+        if payload and payload.get("stream"):
+            raise _Failure("short_read") from None
+        raise _Failure("failed") from None
     except TimeoutError:
         raise
     except (OSError, http.client.HTTPException):
         raise _Failure("failed" if posting else "unavailable")
+    if status == 200 and payload and payload.get("stream") and not raw.lstrip().startswith(b"{"):
+        return _stream_result(raw, payload["model"])
+    if status == 200 and len(raw) > _MAX_RESPONSE_BYTES:
+        raise _Failure("response_size")
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except ValueError:
@@ -250,6 +329,8 @@ def read_xmu_models() -> set[str]:
         }
     except Exception as exc:
         code = _error_code(exc)
+    if code in ("response_size", "short_read"):
+        raise TruncatedReply(code)
     raise RuntimeError(code)
 
 
@@ -301,6 +382,8 @@ def request_text(provider: str, model: str, prompt: str, timeout: int, max_token
                 if data.get("model") != model:
                     raise _Failure("invalid")
             else:
+                if max_tokens and max_tokens >= 8192:
+                    payload.update(stream=True, stream_options={"include_usage": True})
                 data = _exchange(provider, "/v1/chat/completions", deadline, payload)
             if data.get("model", model) != model or len(data["choices"]) != 1:
                 raise _Failure("invalid")
@@ -310,7 +393,7 @@ def request_text(provider: str, model: str, prompt: str, timeout: int, max_token
             usage = data.get("usage") or {}
             inputs, outputs = usage.get("prompt_tokens"), usage.get("completion_tokens")
         if reason in ("length", "max_tokens", "max_output_tokens"):
-            raise _Failure("truncated")
+            raise _Failure("output_limit", _tokens(outputs))
         if reason != "stop" or not isinstance(message, dict):
             raise _Failure("invalid")
         if message.get("tool_calls") or message.get("function_call"):
@@ -325,5 +408,8 @@ def request_text(provider: str, model: str, prompt: str, timeout: int, max_token
         return {"text": text, "input_tokens": _tokens(inputs), "output_tokens": _tokens(outputs)}
     except Exception as exc:
         code = _error_code(exc)
+        count = exc.args[1] if code == "output_limit" else None
     # Raise outside the handler to discard even the original exception context.
+    if code in ("output_limit", "response_size", "short_read"):
+        raise TruncatedReply(code, count)
     raise RuntimeError(code)

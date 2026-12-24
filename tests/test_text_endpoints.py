@@ -390,6 +390,76 @@ class TextEndpointTests(unittest.TestCase):
             conn.getresponse.return_value = response({"choices": [choice]})
             self.failure("invalid")
 
+    def test_long_budget_wire_and_redacted_length_evidence(self):
+        conn = self.https.return_value
+        for count, saved in ((32768, 32768), (-1, None), (True, None), (TOKEN, None)):
+            choice = dict(CHOICE, finish_reason="length", message={"content": PROMPT})
+            conn.getresponse.return_value = response({"choices": [choice], "usage": {"completion_tokens": count}})
+            with self.assertRaises(api.TruncatedReply) as failure:
+                api.request_text("xmu-glm", "glm-5.4", PROMPT, 600, max_tokens=32768)
+            self.assertEqual(json.loads(conn.request.call_args.kwargs["body"])["max_tokens"], 32768)
+            self.assertEqual(vars(failure.exception), {"kind": "output_limit", "output_tokens": saved})
+            self.assertIsNone(failure.exception.__context__)
+
+    def stream(self, *chunks, done=True):
+        frames = [": keepalive"] + ["data: " + json.dumps(c, ensure_ascii=False) for c in chunks]
+        if done:
+            frames.append("data: [DONE]")
+        raw = ("\r\n\r\n".join(frames) + "\r\n\r\n").encode()
+        split = raw.find("长".encode()) + 1 if "长".encode() in raw else 21
+        conn = self.https.return_value
+        reply = conn.getresponse.return_value = response({})
+        reply.read1.side_effect = [raw[:split], raw[split:], b""]
+        return api.request_text("xmu-glm", "glm-5.4", PROMPT, 600, max_tokens=32768)
+
+    def test_stream_chunks_and_reasoning_do_not_leak(self):
+        result = self.stream(
+            {"choices": [{"delta": {"role": "assistant", "reasoning_content": TOKEN}}]},
+            {"choices": [{"index": 0, "delta": {"content": "长"}}]},
+            {"choices": [{"delta": {"content": "回答"}, "finish_reason": "stop"}]},
+            {"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 5000}})
+        self.assertEqual(result, {"text": "长回答", "input_tokens": 7, "output_tokens": 5000})
+        request = json.loads(self.https.return_value.request.call_args.kwargs["body"])
+        self.assertTrue(request["stream"])
+        self.assertTrue(request["stream_options"]["include_usage"])
+        self.assertEqual(request["max_tokens"], 32768)
+
+    def test_partial_streams_never_trigger_resend_or_success(self):
+        part = {"choices": [{"delta": {"content": "长" + TOKEN}}]}
+        end = {"choices": [{"delta": {}, "finish_reason": "stop"}]}
+        for chunks, done, status in (
+            ([part], True, "truncated"),
+            ([part, end], False, "truncated"),
+            ([part, end, end], True, "invalid"),
+            ([part, {"error": {"code": "insufficient_quota"}}], True, "failed"),
+            ([part, dict(end, model="different")], True, "invalid"),
+            ([part, {"choices": [{"delta": {"tool_calls": [1]}}]}, end], True, "invalid"),
+            ([part, {"choices": [{"delta": {}, "finish_reason": "length"}]}], True, "truncated"),
+        ):
+            with self.subTest(status=status, done=done), self.assertRaises(RuntimeError) as error:
+                self.stream(*chunks, done=done)
+            self.assertEqual(error.exception.args, (status,))
+            self.assertNotIn(TOKEN, str(vars(error.exception)))
+            self.assertIsNone(error.exception.__context__)
+        self.assertEqual(self.https.return_value.request.call_count, 7)
+
+    def test_stream_overhead_has_separate_budget_from_visible_text(self):
+        end = {"choices": [{"delta": {"content": "长"}, "finish_reason": "stop"}]}
+        with patch.object(api, "_MAX_RESPONSE_BYTES", 3):
+            self.assertEqual(self.stream(end)["text"], "长")
+        with patch.object(api, "_MAX_RESPONSE_BYTES", 2), self.assertRaises(api.TruncatedReply) as error:
+            self.stream(end)
+        self.assertEqual(error.exception.kind, "response_size")
+
+    def test_transport_truncation_is_not_a_token_limit(self):
+        conn = self.https.return_value
+        for length, kind in ((1, "short_read"), (api._MAX_STREAM_BYTES + 1, "response_size")):
+            conn.getresponse.return_value = response({"choices": [CHOICE]})
+            conn.getresponse.return_value.length = length
+            with self.assertRaises(api.TruncatedReply) as failure:
+                api.request_text("xmu-m4", "mm-m4", PROMPT, 600, max_tokens=32768)
+            self.assertEqual(failure.exception.kind, kind)
+
     def test_malformed_and_truncated_replies(self):
         conn = self.https.return_value
         for choice, code in ((dict(CHOICE, finish_reason="length"), "truncated"),

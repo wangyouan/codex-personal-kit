@@ -330,6 +330,14 @@ source_path = "skills/get-review-theme"
         [IO.File]::ReadAllText("$fakeHome/research-orchestrator.json") -ceq '{}') 'Lost the actual pre-upgrade state.'
     Invoke-SyncTest $switch $upgrade
     Invoke-SyncTest $switch $post
+    Set-SyncFixture "$repo/$orchestrator" 'long output budgets'
+    $budget = @('-Version','output-budget','-Apply')
+    Invoke-SyncTest $save $budget
+    Invoke-SyncTest $switch $budget
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'long output budgets') 'Budget switch failed.'
+    Invoke-SyncTest $switch $post
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'later revision' -and
+        [IO.File]::ReadAllText("$fakeHome/research-orchestrator.json") -ceq '{}') 'Budget rollback changed preferences or previous snapshot.'
     Write-Output 'Sync integration tests passed.'
 } finally {
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }

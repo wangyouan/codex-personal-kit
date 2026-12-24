@@ -50,13 +50,32 @@ Flash 只允许用于 `execute`、`organize`、`extract`、`bulk` 四类基础�
 
 ## 调用
 
-在本地工作区使用 PowerShell 7 和 Python 3.10+。`$python` 为本机解释器，`$worker` 为本技能下的 `scripts/delegate.py`。输入 UTF-8 简报最多 16 KiB，省略文件名时从标准输入读。不要把凭据或简报内容放在命令行参数里。厦大入口每次输出上限 2,048 token，优先用于短任务。CodeBuddy 与 Helium XHigh 默认每次 240 秒，其余 150 秒，可设 `--timeout` 为 1–300 秒。
+在本地工作区使用 PowerShell 7 和 Python 3.10+。`$python` 为本机解释器，`$worker` 为本技能下的 `scripts/delegate.py`。输入 UTF-8 简报最多 16 KiB，省略文件名时从标准输入读。不要把凭据或简报内容放在命令行参数里。
+
+## 输出预算
+
+| 任务角色 | 厦大请求上限（token） | 单个候选等待时间 |
+|---|---:|---:|
+| `extract`、`bulk` | 4,096 | 150 秒 |
+| `execute`、`organize`、`email`、`check` | 8,192 | 300 秒 |
+| `writing`、`english`、`code`、`data` | 16,384 | 600 秒 |
+| `review`、`code-review`、`theory`，或任意角色加 `--long` | 32,768 | 1,200 秒 |
+
+预算按实际候选分别计算，换模型时保留角色和资料范围。CodeBuddy 和 Helium XHigh 的默认等待时间至少 240 秒。`--timeout` 可覆盖单个候选的等待时间（1–1,200 秒），外层任务也要留足时间。`--xmu-max-tokens` 只调整名单中的厦大候选（1–32,768），显式参数优先于 `--long`。预览或结果中 `max_tokens` 为 `null` 表示沿用客户端或模型本身的输出设置，CodeBuddy、AGY 和本机千问均不套用厦大上限。个人 DeepSeek 仍限 2,048 且仅可点名使用。
+
+厦大请求预算达到 8,192 时使用流式传输，要求正常结束且内容通过检查后才交付。流式报文最多 24 MiB，拼接后正文最多 8 MiB。服务端仍可能有更低限制，推理也可能占用输出量。`routes` 给出每次请求的上限、等待时间和实际耗时。慢模型可能在达到上限前超时。不要从用量推断可见字数。
+
+遇到 `truncated` 时查看 `truncation`。`output_limit` 表示生成长度受限，`response_size` 表示超出接收大小，`short_read` 表示传输不全，`continuation` 表示检测到续写或多条独立回答。有用量时附上输出计数。超时和截断都停止，不自动续写或切换。
+
+CLI 返回成功但 `finish_reason_confirmed` 为 `false` 时，客户端没有明确报告正常结束。长任务可在简报中要求末行标记。逐项核对保存文件中的编号、结尾和关键推导后再交付。标记或内容缺失时报告不完整，不要直接重发。调用前无需查额度或运行预览。
 
 ```powershell
 # 直接交付执行结果
 & $python -B -X utf8 $worker --scope public --input task.txt --output result.txt --apply
 # 生成代码。由 Codex 检查后在本地按授权运行
 & $python -B -X utf8 $worker --scope public --role code --input spec.txt --output candidate.py --apply
+# 长篇写作，保留写作角色和原有模型偏好
+& $python -B -X utf8 $worker --scope public --role writing --long --input brief.txt --output draft.txt --apply
 # 仅将许可的简报交给 Google，指定高推理档
 & $python -B -X utf8 $worker --scope approved --role data --providers agy-helium-xhigh --input task.txt --output answer.txt --apply
 # 本机处理涉及个人信息的邮件草稿

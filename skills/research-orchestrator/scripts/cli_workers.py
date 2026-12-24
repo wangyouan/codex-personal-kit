@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import time
 
-from text_endpoints import DEEPSEEK_MODEL, deepseek_token
+from text_endpoints import DEEPSEEK_MODEL, TruncatedReply, deepseek_token
 
 AGY_MODELS = {
     "agy-claude": "claude-sonnet-5-5-low",
@@ -108,7 +108,7 @@ def _run(agy, args, body, timeout, *, claude=False):
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                     timeout=timeout, check=False)
         if len(result.stdout) > 8 * 1024 * 1024:
-            raise RuntimeError("truncated")
+            raise TruncatedReply("response_size")
         return result.returncode, result.stdout.decode("utf-8-sig")
     except subprocess.TimeoutExpired:
         raise RuntimeError("timeout") from None
@@ -163,6 +163,7 @@ def _parse_agy(raw, model):
     events = [json.loads(line) for line in raw.splitlines() if line.strip()]
     if not events or events[-1]["event"] != "result":
         raise ValueError
+    started = False
     for event in events[:-1]:
         if event["event"] == "init":
             continue
@@ -171,8 +172,15 @@ def _parse_agy(raw, model):
                 or step.get("subagent_info") or step.get("step_type") not in
                 ("user_input", "agent_response", "thinking", "planner_response")):
             raise RuntimeError("unexpected_step")
+        started |= step.get("step_type") != "user_input"
+        if _output_limited(step):
+            raise TruncatedReply("output_limit", _output_count(step))
     result = events[-1]["result"]
+    if _output_limited(result):
+        raise TruncatedReply("output_limit", _output_count(result))
     if result["status"] == "ERROR":
+        if started or result.get("response"):
+            raise RuntimeError("failed")
         raise RuntimeError(_error_code(result))
     if result["status"] != "SUCCESS":
         raise RuntimeError("failed")
@@ -183,7 +191,7 @@ def _parse_agy(raw, model):
     for item in initial + [result]:
         if item.get("model") not in (None, "", model):
             raise RuntimeError("invalid")
-    return result["response"], result.get("usage")
+    return result["response"], result.get("usage"), _normal_stop(result)
 
 
 def _error_code(result, error_text=None):
@@ -229,6 +237,8 @@ def _parse_stream(raw, model):
         raise ValueError
     answered = False
     confirmed = False
+    message_id = None
+    stopped = False
     for event in events[:-1]:
         message = event.get("message") or {}
         if event.get("type") not in ("system", "assistant", "user") or any(
@@ -236,14 +246,24 @@ def _parse_stream(raw, model):
             for block in message.get("content", [])
         ):
             raise RuntimeError("unexpected_step")
+        if event.get("type") == "user" and answered:
+            raise TruncatedReply("continuation")
         if event.get("type") == "assistant":
-            if message.get("stop_reason") in ("length", "max_tokens"):
-                raise RuntimeError("truncated")
+            # Thinking and text may be separate events for the same message.
+            if message.get("id"):
+                if message_id is not None and message_id != message["id"]:
+                    raise TruncatedReply("continuation")
+                message_id = message["id"]
+            if _output_limited(message) or _output_limited(event):
+                raise TruncatedReply("output_limit", _output_count(events[-1], message, event))
+            stopped |= _normal_stop(message, event)
             answered |= bool(message.get("content"))
             confirmed |= message.get("model") == model
         if event.get("model") not in (None, model) or message.get("model") not in (None, model):
             raise RuntimeError("invalid")
     result = events[-1]
+    if _output_limited(result):
+        raise TruncatedReply("output_limit", _output_count(result))
     if result.get("is_error") is True:
         # A turn limit or interruption can leave ordinary model text in result.
         if answered or result.get("subtype") not in (None, "success", "error", "error_during_execution"):
@@ -256,7 +276,26 @@ def _parse_stream(raw, model):
         raise RuntimeError("invalid")
     if not (confirmed or model in used or result.get("model") == model):
         raise RuntimeError("invalid")
-    return result["result"], result.get("usage")
+    return result["result"], result.get("usage"), _normal_stop(result) or stopped
+
+
+def _normal_stop(*events):
+    reasons = [event[key] for event in events for key in ("stop_reason", "finish_reason") if event.get(key)]
+    if any(reason not in ("stop", "end_turn", "STOP") for reason in reasons):
+        raise RuntimeError("failed")
+    return bool(reasons)
+
+
+def _output_limited(event):
+    return any(event.get(k) in ("length", "max_tokens", "max_output_tokens")
+               for k in ("stop_reason", "finish_reason"))
+
+
+def _output_count(*events):
+    for event in events:
+        usage = event.get("usage")
+        if isinstance(usage, dict) and type(usage.get("output_tokens")) is int:
+            return usage["output_tokens"]
 
 
 def request_cli(provider, model, prompt, timeout):
@@ -281,10 +320,10 @@ def request_cli(provider, model, prompt, timeout):
     else:
         raise RuntimeError("invalid")
     try:
-        text, usage = _parse_agy(raw, model) if provider in POOLS else _parse_stream(raw, model)
+        text, usage, stopped = _parse_agy(raw, model) if provider in POOLS else _parse_stream(raw, model)
         if rc or not isinstance(text, str) or not text.strip():
             raise ValueError
-        result = {"text": text}
+        result = {"text": text, "finish_reason_confirmed": stopped}
         for key in ("input_tokens", "output_tokens"):
             count = (usage or {}).get(key)
             result[key] = count if type(count) is int and count >= 0 else None

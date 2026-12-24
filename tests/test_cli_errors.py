@@ -42,6 +42,42 @@ class CliErrors(unittest.TestCase):
             cli.request_cli(*worker, BRIEF, 30)
         self.assertEqual(failed.exception.args, (expected,))
 
+    def test_final_length_flag_prevents_publishing_partial_codebuddy_text(self):
+        result = {"type": "result", "model": BUDDY[1], "is_error": False, "result": "private fragment",
+                  "usage": {"output_tokens": 32000}}
+        for field in ("stop_reason", "finish_reason"):
+            self.run.return_value = 0, json.dumps({**result, field: "max_output_tokens"})
+            with self.assertRaises(cli.TruncatedReply) as error:
+                cli.request_cli(*BUDDY, BRIEF, 600)
+            self.assertEqual(error.exception.output_tokens, 32000)
+            self.assertNotIn("private fragment", str(error.exception))
+
+    def test_agy_partial_generation_cannot_trigger_fallback_or_delivery(self):
+        for kind in ("agent_response", "planner_response", "thinking"):
+            step = {"event": "step_update", "step_update": {"step_type": kind}}
+            self.failure(AGY, buddy_events(step, agy(error={"code": 429})), "failed")
+            step["step_update"]["finish_reason"] = "length"
+            self.failure(AGY, buddy_events(step, agy(status="SUCCESS", response=BRIEF)), "truncated")
+        self.failure(AGY, agy(status="SUCCESS", stop_reason="max_tokens", response=BRIEF), "truncated")
+        self.failure(AGY, agy(response=BRIEF, error={"code": 429}), "failed")
+
+    def test_buddy_continuation_and_missing_finish_reason(self):
+        def part(id_, kind):
+            return {"type": "assistant", "message": {"model": BUDDY[1], "id": id_,
+                    "content": [{"type": kind}], "stop_reason": None}}
+
+        result = buddy(is_error=False, result="last part")
+        thought, text = part("a", "thinking"), part("a", "text")
+        self.run.return_value = 0, buddy_events(thought, text, result)
+        self.assertFalse(cli.request_cli(*BUDDY, BRIEF, 30)["finish_reason_confirmed"])
+        self.failure(BUDDY, buddy_events(text, part("b", "text"), result), "truncated")
+        self.failure(BUDDY, buddy_events(text, {"type": "user"}, result), "truncated")
+        cancelled = buddy(is_error=False, result="partial", finish_reason="cancelled")
+        self.failure(BUDDY, buddy_events(text, cancelled), "failed")
+        text["message"]["stop_reason"] = "end_turn"
+        self.run.return_value = 0, buddy_events(thought, text, result)
+        self.assertTrue(cli.request_cli(*BUDDY, BRIEF, 30)["finish_reason_confirmed"])
+
     def test_only_terminal_error_codes_trigger_fallback(self):
         for worker, envelope in ((AGY, agy), (BUDDY, buddy)):
             for fields, expected in (

@@ -1,6 +1,25 @@
 # 技能版本与本机回退
 
-最新正式标签为 v1.1.0。`main` 的理论更新含 27 个自管技能、432 个可移植文件。升级方法见 [FormalEcon](#formalecon)。清单 `[kit]` 中的 `version = 2` 表示清单格式，保持原值。
+最新正式标签为 v1.1.0。`main` 含 27 个自管技能、432 个可移植文件。清单 `[kit]` 中的 `version = 2` 表示清单格式，保持原值。
+
+## 分任务输出预算
+
+当前本机快照名为 `output-budget`，沿用原有 27 个技能。协作技能支持[按角色分配用量、长任务和截断诊断](../skills/research-orchestrator/references/routing.md#输出预算)。已有 `formalecon` 快照且本机仍匹配该版时，在新版仓库根目录运行以下 PowerShell 命令。同名快照只保存一次。其他设备首次安装按 README 操作，保存本机快照只会收录当前工作树，无法重建历史版本。
+
+```powershell
+.\scripts\save-skill-version.ps1 -Version output-budget -Apply
+.\scripts\switch-skill-version.ps1 -Version output-budget -DryRun
+.\scripts\switch-skill-version.ps1 -Version output-budget -Apply
+```
+
+需要回退时单独运行以下命令。
+
+```powershell
+.\scripts\switch-skill-version.ps1 -Version formalecon -DryRun
+.\scripts\switch-skill-version.ps1 -Version formalecon -Apply
+```
+
+以下为历史更新记录。恢复旧版请使用对应的已有快照，避免用新工作树保存旧快照名。
 
 2026-12-19 的 `main` 含 26 个自管技能、427 个可移植文件。相较下表的 RC3 多了本地表格处理脚本。符合授权范围的执行任务优先交给 Gemini Helium，复核另行分工。详见[实测记录](helium-evaluation.md)和[当前路由](../skills/research-orchestrator/references/routing.md)。已保存的同名快照不会自动更新，切换前请核对内容。
 
@@ -33,6 +52,8 @@ v1.1.0 新增 `econ-fin-research-design`、`econ-fin-grants` 和 `econ-fin-empir
 RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个入口。实测直连和 Claude Code 2.1.347 转接均返回 `deepseek-v4-pro`，CodeBuddy 2.191.3 返回 `minimax-m4`。用虚构样例核对过滤缺失值时是否保留零值，再由 Python 独立复算。Claude Code 初试出现连接重置，改用隔离的兼容接口配置后完成验证。未查询余额，未修改全局 Claude 配置。详见[个人 DeepSeek Pro](../skills/research-orchestrator/references/routing.md#个人-deepseek-pro)。
 
 ## FormalEcon
+
+以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[分任务输出预算](#分任务输出预算)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version output-budget`。
 
 本次更新使用两个本机快照名，保留历史快照和 Git 标签。旧版 v1.2.0 快照仍有 26 个技能，可能早于模型偏好更新。`pre-formalecon` 记录升级前实际安装的 26 个技能，`formalecon` 从新版工作树保存 27 个技能。两者均不包含账户配置、模型偏好、Lean 工具链或编译缓存。模型偏好单独在本机备份，切换只影响受管技能。
 
@@ -76,4 +97,4 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.0.0 v1.1.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
 
-新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 `formalecon` 快照，再切换到 `formalecon`。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。
+新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 `output-budget` 快照，再切换到 `output-budget`。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。

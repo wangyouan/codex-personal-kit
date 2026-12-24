@@ -257,6 +257,71 @@ class RoutingTests(unittest.TestCase):
         self.run.assert_not_called()
         self.catalog.assert_not_called()
 
+    def test_all_role_budgets_preview_and_actual_transport(self):
+        roles = {
+            (4096, 150): ("bulk", "extract"),
+            (8192, 300): ("execute", "organize", "check", "email"),
+            (16384, 600): ("writing", "english", "data", "code"),
+            (32768, 1200): ("theory", "review", "code-review"),
+        }
+        self.assertEqual({role for group in roles.values() for role in group}, set(delegate.ROLES))
+        for (tokens, seconds), group in roles.items():
+            for role in group:
+                with self.subTest(role=role):
+                    args = ["--scope", "approved", "--role", role, "--providers", "xmu-glm"]
+                    preview = self.invoke(*args)["routes"][0]
+                    result = self.invoke(*args, "--apply")["routes"][0]
+                    for route in preview, result:
+                        self.assertEqual((route["max_tokens"], route["timeout_seconds"]), (tokens, seconds))
+                    self.assertIn("elapsed_seconds", result)
+                    self.assertEqual(self.http.call_args.kwargs, {"max_tokens": tokens})
+                    self.assertEqual(self.http.call_args.args[-1], seconds)
+        self.catalog.assert_not_called()
+        self.run.assert_not_called()
+
+    def test_long_and_overrides_are_scoped_to_the_right_transport(self):
+        args = ["--scope", "approved", "--role", "execute", "--long",
+                "--providers", "xmu-m4,codebuddy,agy-helium,ollama,deepseek-pro"]
+        routes = self.invoke(*args)["routes"]
+        self.assertEqual([r["max_tokens"] for r in routes], [32768, None, None, None, 2048])
+        self.assertEqual([r["timeout_seconds"] for r in routes], [1200] * 5)
+        self.http.side_effect = [RuntimeError("quota")]
+        self.run.return_value = 0, json.dumps({"type": "result", "is_error": False, "result": "ok",
+                                               "modelUsage": {"minimax-m4": {}}})
+        result = self.invoke(*args, "--xmu-max-tokens", "12288", "--timeout", "750", "--apply")
+        self.assertEqual(result["provider"], "codebuddy")
+        self.assertEqual(self.http.call_args.kwargs, {"max_tokens": 12288})
+        self.assertEqual(self.run.call_args.args[-1], 750)
+        self.assertFalse(result["routes"][-1]["finish_reason_confirmed"])
+        self.assertFalse(self.run.call_args.kwargs)
+        self.assertNotIn("12288", self.run.call_args.args[1])
+        self.assertEqual(result["role"], "execute")
+        self.assertEqual(self.invoke("--scope", "campus", "--long")["routes"][0]["provider"], "xmu")
+
+    def test_bad_budget_stops_before_reading_or_sending(self):
+        for opt, value in (("--timeout", "0"), ("--timeout", "1201"),
+                           ("--xmu-max-tokens", "0"), ("--xmu-max-tokens", "32769")):
+            result = self.invoke("--scope", "public", "--providers", "xmu-glm", opt, value, "--apply", ok=False)
+            self.assertEqual(result["status"], "invalid_request")
+        self.invoke("--scope", "public", "--providers", "codebuddy", "--xmu-max-tokens", "4096",
+                    "--apply", ok=False)
+        self.brief.assert_not_called()
+        self.http.assert_not_called()
+        self.run.assert_not_called()
+
+    def test_truncation_reports_only_safe_metadata_without_resend(self):
+        self.http.side_effect = delegate.TruncatedReply("output_limit", 32768)
+        args = ["--scope", "approved", "--role", "review", "--providers", "xmu-glm,codebuddy", "--apply"]
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "reply.txt"
+            result = self.invoke(*args, "--output", str(output), ok=False)
+            self.assertFalse(output.exists())
+        self.assertEqual(result["status"], "stopped")
+        route, = result["routes"]
+        self.assertEqual((route["truncation"], route["output_tokens"]), ("output_limit", 32768))
+        self.assertNotIn("text", result)
+        self.run.assert_not_called()
+
     def test_separate_approved_reviews_have_independent_routes(self):
         for provider, model in (("codebuddy-kimi", "kimi-k3.1-pro"), ("codebuddy", "minimax-m4")):
             self.run.return_value = 0, json.dumps({"type": "result", "is_error": False, "result": model,
@@ -265,7 +330,7 @@ class RoutingTests(unittest.TestCase):
             result = self.invoke(*args)
             self.assertEqual(result["text"], model)
             self.assertEqual(len(result["routes"]), 1)
-            self.assertEqual(self.run.call_args.args[-1], 240)
+            self.assertEqual(self.run.call_args.args[-1], 1200)
             self.invoke(*args, "--timeout", "60")
             self.assertEqual(self.run.call_args.args[-1], 60)
         self.assertEqual(self.run.call_count, 4)
@@ -310,7 +375,7 @@ class RoutingTests(unittest.TestCase):
                     self.assertEqual(flags[flags.index("--model") + 1], model)
                 else:
                     self.assertEqual(self.http.call_args.args[1], model)
-                    self.assertEqual(self.http.call_args.kwargs["max_tokens"], 2048)
+                    self.assertEqual(self.http.call_args.kwargs["max_tokens"], {"bulk": 4096, "check": 8192}[role])
                 self.catalog.assert_not_called()
 
     def test_no_flash_review_even_as_fallback_or_on_campus(self):
