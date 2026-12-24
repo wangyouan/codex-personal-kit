@@ -1,10 +1,17 @@
 # 技能版本与本机回退
 
-最新正式标签为 v1.1.0。`main` 含 27 个自管技能、432 个可移植文件。清单 `[kit]` 中的 `version = 2` 表示清单格式，保持原值。
+最新正式版为 [v1.2.0](https://github.com/wangyouan/codex-personal-kit/releases/tag/v1.2.0)，含 27 个自管技能、432 个可移植文件。见[完整发布说明](release-v1.2.0.md)。清单 `[kit]` 中的 `version = 2` 表示清单格式。
+
+| Git 标签或历史节点 | 本机切换参数 | 内容 |
+| --- | --- | --- |
+| `v1.2.0` 正式版 | `-Version output-budget` | 27 个技能，含分任务输出预算和流式接收 |
+| 理论验证更新 | `-Version formalecon` | 27 个技能，含 L2 和可选 Lean 验证，沿用旧输出预算 |
+| 早期候选版 | `-Version v1.2.0` | 26 个技能，保留给旧快照回退 |
+| `v1.1.0` 正式版 | `-Version v1.1.0` | 25 个技能 |
 
 ## 分任务输出预算
 
-当前本机快照名为 `output-budget`，沿用原有 27 个技能。协作技能支持[按角色分配用量、长任务和截断诊断](../skills/research-orchestrator/references/routing.md#输出预算)。已有 `formalecon` 快照且本机仍匹配该版时，在新版仓库根目录运行以下 PowerShell 命令。同名快照只保存一次。其他设备首次安装按 README 操作，保存本机快照只会收录当前工作树，无法重建历史版本。
+协作技能支持[按角色分配用量、长任务和截断诊断](../skills/research-orchestrator/references/routing.md#输出预算)。要保存正式版，先核对工作树与 Git 标签 `v1.2.0` 一致。已有 `v1.1.0` 或 `formalecon` 快照且本机仍匹配时，在仓库根目录用 PowerShell 7 执行下列命令。若已保存 `output-budget`，跳过第一行。预览符合预期后再应用。其他设备首次安装见 [README](../README.md#install-on-a-computer)。
 
 ```powershell
 .\scripts\save-skill-version.ps1 -Version output-budget -Apply
@@ -12,7 +19,7 @@
 .\scripts\switch-skill-version.ps1 -Version output-budget -Apply
 ```
 
-需要回退时单独运行以下命令。
+从 `formalecon` 升级后，如需回退，单独运行以下命令。从 `v1.1.0` 直接升级的用户请用[对应版本的回退命令](#回退)。切换后新开会话。
 
 ```powershell
 .\scripts\switch-skill-version.ps1 -Version formalecon -DryRun
@@ -78,7 +85,7 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 ## 回退
 
 ```powershell
-# 从 v1.2.0 退回 v1.1.0。停用研究协作入口，恢复此前的基金包。
+# 从正式版退回 v1.1.0。停用研究协作和 Lean 入口，恢复此前的基金包。
 .\scripts\switch-skill-version.ps1 -Version v1.1.0 -DryRun
 .\scripts\switch-skill-version.ps1 -Version v1.1.0 -Apply
 ```
@@ -95,6 +102,6 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 ## 其他设备
 
-Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.0.0 v1.1.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
+Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.1.0 v1.2.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
 
 新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 `output-budget` 快照，再切换到 `output-budget`。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。

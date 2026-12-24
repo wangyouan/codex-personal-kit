@@ -2,11 +2,13 @@
 
 This repository is the shared source of truth for portable Codex skills, rules, and durable memory across multiple computers. It deliberately excludes Codex runtime state, authentication, secrets, caches, sessions, and SQLite databases.
 
-**Latest tag [v1.1.0](https://github.com/wangyouan/codex-personal-kit/tree/v1.1.0)** · [Release history and local rollback](docs/releases.md) · [Skill guide](docs/skill-routing.md)
+**Latest release [v1.2.0](https://github.com/wangyouan/codex-personal-kit/releases/tag/v1.2.0)** · [Release notes](docs/release-v1.2.0.md) · [Upgrades and rollback](docs/releases.md) · [Skill guide](docs/skill-routing.md)
 
 The `main` branch includes [grant tools and editable diagrams](skills/econ-fin-grants/references/sources.md) and [Codex-led research checks](skills/research-orchestrator/SKILL.md). Codex applies [local routing preferences](skills/research-orchestrator/references/routing.md#本机偏好) to eligible tasks, uses strong models for reviews and verifies the results locally. Usage checks are optional diagnostics. See [data scope and model selection](skills/research-orchestrator/references/routing.md) and [reversible upgrades](docs/releases.md).
 
-[Theory work](skills/theoretical-economics-orchestrator/SKILL.md) defaults to L2. It connects economic assumptions and counterexamples to testable predictions. [Lean verification](skills/formal-econ-lean/SKILL.md) is optional. See the [local upgrade and rollback steps](docs/releases.md#formalecon).
+[Theory work](skills/theoretical-economics-orchestrator/SKILL.md) defaults to L2. It connects economic assumptions and counterexamples to testable predictions. [Lean verification](skills/formal-econ-lean/SKILL.md) is optional.
+
+For local snapshot switching, use `output-budget` for the v1.2.0 release. The older snapshot named `v1.2.0` contains a 26-skill release candidate. See the [upgrade instructions](docs/releases.md#分任务输出预算) before switching.
 
 ### Verify the theory examples
 
