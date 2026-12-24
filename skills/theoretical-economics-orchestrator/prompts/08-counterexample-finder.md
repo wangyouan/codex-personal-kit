@@ -11,6 +11,8 @@ Produce `outputs/counterexamples_and_edge_cases.md`.
 
 ## What to Try
 
+Classify each part using the [claim audit](../references/claim-audit.md). For an open sign question pursue both directions. For an iff test necessity and sufficiency separately. A boundary excluded by the setup or a claim with one premise relaxed is a sensitivity result. Only an admissible witness can refute the original.
+
 For EACH proposition, attempt each of the following adversarial constructions. For each attempt, report: what you tried, what happened, and whether it breaks the claim.
 
 ### 1. Two-Agent / Two-Type Reduction
@@ -65,7 +67,9 @@ Report: "SURVIVES — [Attempt type]. The claim holds in this case because [brie
 Report:
 ```
 ⚠️  BREAKS — [Attempt type]
-Counterexample: [Precise description]
+Original P and interpretation: [Preserve statement, quantifiers and version]
+Counterexample: [Precise description and check of each premise and failed conclusion]
+Companion P′: [Separate candidate or proved repair, changes and evidence for each added condition]
 What fails: [Which part of the proposition fails]
 Severity: HIGH (core result breaks) / MEDIUM (result holds with modified conditions) / LOW (boundary case only)
 Fix options:
@@ -93,8 +97,8 @@ Report: "INCONCLUSIVE — [Attempt type]. Could not determine in this case; reco
 
 | Proposition | Attempts | Breaks Found | Severity | Status |
 |------------|---------|-------------|---------|--------|
-| P_E1 | [N attempted] | [N breaks] | [MAX severity] | ROBUST / NEEDS FIX |
-| P_C1 | [N attempted] | [N breaks] | [MAX severity] | ROBUST / NEEDS FIX |
+| P_E1 | [N attempted] | [N breaks] | [MAX severity] | SURVIVED TESTS / REFUTED / UNRESOLVED |
+| P_C1 | [N attempted] | [N breaks] | [MAX severity] | SURVIVED TESTS / REFUTED / UNRESOLVED |
 | ... | | | | |
 
 ---
@@ -142,7 +146,7 @@ Report: "INCONCLUSIVE — [Attempt type]. Could not determine in this case; reco
 **Result:** SURVIVES / BREAKS / INCONCLUSIVE
 [Report]
 
-**P_E1 Overall verdict:** ROBUST (all attempts survive) / CONDITIONAL (survives with modifications) / FRAGILE (breaks under [conditions])
+**P_E1 Overall verdict:** SURVIVED TESTS (no proof implied) / REFUTED (retain original) / UNRESOLVED. Record the status of any P_E1′ separately.
 
 ---
 

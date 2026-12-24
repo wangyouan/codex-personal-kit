@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Only switch complete installations between verified local snapshots.
 param(
-    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0', IgnoreCase = $false)][string]$Version,
+    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0','pre-formalecon','formalecon', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
@@ -17,11 +17,14 @@ $managed = @($manifest | Where-Object mode -eq 'vendor' | Select-Object -ExpandP
 $legacy = @($manifest | Where-Object { $_.mode -eq 'archive' -and $_.install_name -like 'nsfc-*' } |
     Select-Object -ExpandProperty install_name)
 $added = 'econ-fin-empirical','econ-fin-grants','econ-fin-research-design'
-$v11 = @($managed | Where-Object { $_ -ne 'research-orchestrator' })
+$v12 = @($managed | Where-Object { $_ -ne 'formal-econ-lean' })
+$v11 = @($v12 | Where-Object { $_ -ne 'research-orchestrator' })
 $releases = [ordered]@{
     'v1.0.0' = @($v11 | Where-Object { $_ -notin $added }) + $legacy
     'v1.1.0' = $v11
-    'v1.2.0' = $managed
+    'v1.2.0' = $v12
+    'pre-formalecon' = $v12
+    'formalecon' = $managed
 }
 
 if (!$Apply) { Write-Host "Preview $Version (pass -Apply to write)" }
@@ -41,7 +44,7 @@ foreach ($name in ($managed + $legacy)) {
     foreach ($key in $files.psbase.Keys) { $current["$name/$key"] = $files[$key] }
 }
 $matchesRelease = @($snapshots.Keys | Where-Object { Test-KitFileMap $current $snapshots[$_].Files })
-if (!$current.psbase.Count -and $Version -eq 'v1.2.0') {
+if (!$current.psbase.Count -and $Version -in 'v1.2.0','formalecon') {
     $matchesRelease = @('empty')
 } elseif (!$matchesRelease.Count) {
     throw "Local edits, mixed installation or missing source snapshot in $CodexHome. No changes made."

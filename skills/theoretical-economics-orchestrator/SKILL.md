@@ -1,6 +1,6 @@
 ---
 name: theoretical-economics-orchestrator
-description: "Build or check formal economic models, derive equilibria and comparative statics, and test propositions, proofs or counterexamples. Supports focused derivations and full theory projects through a manuscript outline. Discussing a topic or explaining a paper’s theoretical contribution alone does not require formal modeling."
+description: "Build or check economic models, equilibria, comparative statics, proofs and counterexamples. Default L2 connects model assumptions to testable predictions. Use for focused derivations or full theory projects. For explicit Lean verification use formal-econ-lean."
 ---
 
 # Theoretical Economics Research Orchestrator
@@ -10,6 +10,19 @@ description: "Build or check formal economic models, derive equilibria and compa
 - **Focused modeling.** For a model sketch, a derivation or a proof check, use the supplied assumptions and only the relevant prompts below. State any extra assumptions, show the mathematical steps and distinguish a proof from a conjecture or counterexample. Answer in chat unless the user requests a file. Skip workspace setup, unrelated stages and pipeline checkpoints. A missing premise calls for a conditional result or a focused question.
 - **Full project.** Start the staged workflow when the user requests a full theory project or an explicit sequence of stages. Respect the requested stopping point. Follow the [resume protocol](#resume-protocol) when asked to continue a saved project. A question about an existing model does not advance its saved state.
 - **Adjacent work.** For topic selection and informal mechanism comparisons, use `econ-fin-research-design` when available. For manuscript positioning or prose, use `econ-fin-writing` when available. Neither task alone starts this pipeline or authorizes empirical estimation.
+
+## Choose depth separately from project scope
+
+**Default to L2 for everyday economic and financial modeling**, including the model section of an empirical paper. Apply [the claim audit](references/claim-audit.md) within the requested scope. An explicit question or stopping point takes precedence. A level never authorizes external disclosure, estimation or extra project stages.
+
+| Level | Use | Deliver |
+|---|---|---|
+| L1 | Intuition or a quick explanation | Mechanism, sign if determined, critical assumption or ambiguity. |
+| L2 | Routine research | Primitives and assumptions, solution including corners, comparative statics, an attempted falsification, conditional prediction and its empirical limits. A targeted proof check may stop at the requested claim. |
+| L3 | A central or disputed proposition | Freeze its statement, give derivation and independent challenge where available, record unresolved steps and any repair separately. Use Lean selectively. |
+| L4 | Formal certification of selected core results | Hand the fixed claim and ledger to `formal-econ-lean`. Return exact declarations, counterexamples, dependencies and remaining scope. If tooling is missing, label the result unverified. |
+
+Use `research-orchestrator` for authorized collaboration only. Follow its local exclusions, authorization and fallback rules. Never infer independent review from a second pass in the same context or a second endpoint of the same model. Codex checks the actual evidence.
 
 The remaining workflow applies to full projects. For focused work, consult the relevant model, proof or evidence guidance without adopting its file and delivery instructions.
 
@@ -340,7 +353,7 @@ Counterexamples found:
 For each result-breaking counterexample, decide:
   MODIFY ASSUMPTION [A_n] — Narrow the scope to rule it out
   WEAKEN CLAIM [P_n]      — Reduce the claim to avoid the broken case
-  ACCEPT AS BOUNDARY      — Document as a boundary condition and proceed
+  ACCEPT AS BOUNDARY      — State a revised domain and recheck the revised claim
   DISCARD [P_n]           — Remove this proposition from the paper
 
 [Researcher specifies decisions per counterexample]
@@ -443,6 +456,7 @@ LLMs hallucinate plausible-sounding but nonexistent papers, especially for appli
 - Note: Stage 4 must explicitly adopt the "Inherit from the canonical model" elements listed in `canonical_model_match.md`; any deviation must be noted and justified
 
 ### Stage 5 — Assumption Audit
+- Carry the [assumption ledger](references/claim-audit.md) forward by identifier when drafting, revising or interpreting propositions.
 - Prompt: `prompts/05-assumption-audit.md`
 - Output: `outputs/assumption_audit.md`
 - Inputs: `outputs/model_primitives.md`
@@ -461,6 +475,7 @@ LLMs hallucinate plausible-sounding but nonexistent papers, especially for appli
 - Gate: **Gate 4** | HiL: none → proceed to Stage 8
 
 ### Stage 8 — Counterexample Finder
+- Keep the initial claim, any valid counterexample and the separately named repair. Recheck changed premises and dependent results before continuing. Use `formal-econ-lean` for requested machine checks.
 - Prompt: `prompts/08-counterexample-finder.md`
 - Output: `outputs/counterexamples_and_edge_cases.md`
 - Inputs: `outputs/candidate_propositions.md`, `outputs/proof_sketches.md`, `outputs/assumption_audit.md`

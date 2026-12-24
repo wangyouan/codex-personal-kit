@@ -13,7 +13,8 @@
 | 预算核算、申请代码、标书润色、技术路线图、机制图 | [econ-fin-grants 的五个模块](../skills/econ-fin-grants/SKILL.md#根据申请人当前需要选择) | 可单独调用，绘图也适用于开题和论文。只安装主入口即可 |
 | 实证、清洗、方法选择、估计或复现 | [econ-fin-empirical](../skills/econ-fin-empirical/SKILL.md) | 没指定工具时自行选择。只审查代码或看日志时不重跑 |
 | 正式审稿、复审 | [academic-paper-reviewer](../skills/academic-paper-reviewer/SKILL.md) | 审稿只读，给作者的报告与给编辑的意见按要求分开 |
-| 理论模型、均衡、证明 | [theoretical-economics-orchestrator](../skills/theoretical-economics-orchestrator/SKILL.md) | 局部推导不创建项目，完整项目按指定阶段交付，提纲完成后不自动成稿 |
+| 理论模型、均衡、证明 | [theoretical-economics-orchestrator](../skills/theoretical-economics-orchestrator/SKILL.md) | 日常默认 L2，查假设、边界和可检验预测。局部推导不创建项目，完整项目按指定阶段交付 |
+| Lean 形式化、机器证明 | [formal-econ-lean](../skills/formal-econ-lean/SKILL.md) | 明确要求或 L4 核心命题才启动。区分数学证明、原文忠实度与经济含义 |
 | 主题提取、系统综述或核对正文引用 | [systematic-literature-review](../skills/systematic-literature-review/SKILL.md) | 区分 scope、review、alignment。查错不自动修文，少量近邻核查留在研究设计 |
 | 文库分类、去重、元数据检查 | [zotero-librarian](../skills/zotero-librarian/SKILL.md) | 仅阅读参考文献不变更文库 |
 | 美国上市公司原始披露、申报表和 XBRL | [sec-edgar](../skills/sec-edgar/SKILL.md) | 核对原始文件版本和时点，后续数据合并与估计另处理 |
@@ -51,7 +52,7 @@
 
 ## 兼容、外部与暂停条目
 
-v1.2.0 候选清单为 **26 个自管包、17 个外部引用、10 个归档项**。前三个旧调用保留原执行路径与显式调用策略。外部引用保持原版本，旧国自然源码已移到 [archive](../archive/)。清单登记与本机可调用情况需要分开核对。
+当前清单为 **27 个自管包、17 个外部引用、10 个归档项**。前三个旧调用保留原执行路径与显式调用策略。外部引用保持原版本，旧国自然源码已移到 [archive](../archive/)。清单登记与本机可调用情况需要分开核对。
 
 | 组别 | 名称与用途 |
 |---|---|

@@ -30,7 +30,7 @@ List every assumption stated or implied in `model_primitives.md`. Include:
 
 **Q1 — Is this assumption NECESSARY for the main result?**
 Would the main result (as anticipated) likely fail without this assumption? Or could it be proved under a weaker version?
-- NECESSARY: The result depends on this assumption in a fundamental way
+- NECESSARY: Supply a proof or verified separating example and state exactly which other assumptions remain fixed. Otherwise mark it as a candidate.
 - PROBABLY NECESSARY: Likely needed but could possibly be weakened
 - LIKELY DISPENSABLE: The result probably holds without this
 
@@ -38,7 +38,7 @@ Would the main result (as anticipated) likely fail without this assumption? Or c
 Can you give a real economic interpretation for why this assumption holds in practice?
 - STRONG MOTIVATION: Clear real-world counterpart
 - WEAK MOTIVATION: Plausible but a stretch
-- TECHNICAL ONLY: Assumption is only there for mathematical convenience
+- CONVENIENCE: Simplifies the analysis. Test whether it changes the feasible set before using TECHNICAL_ONLY.
 - CIRCULAR: Assumption is designed to deliver the conclusion
 
 **Q3 — Is this assumption STANDARD in this literature?**
@@ -70,6 +70,9 @@ Common hidden assumptions to check for:
 - Boundedness of payoffs (ensuring expectations exist)
 - Existence of equilibrium (assumed but not verified)
 - Non-existence of other equilibria (uniqueness assumed implicitly)
+
+**Step 6 — Reconcile the [claim ledger](../references/claim-audit.md).**
+Append rows for explicit and hidden premises, definitions and the target. Check imported definitions and any bridge in the direction used. Separate economic motivation and suspected sensitivity from evidence of necessity. Reconcile the rows again when Stage 6 fixes the actual claims. A circular hypothesis or hidden strengthening blocks a faithful result.
 
 ---
 
@@ -145,6 +148,13 @@ The following assumptions are IMPLICIT in the model but not stated:
 **Recommendation:** Make these assumptions explicit in Stage 6 (Proposition Generator) and in the final paper.
 
 ---
+
+## Claim ledger
+
+| ID | Source or proposed choice | Expression | Status | Affected step | Evidence under relaxation |
+|---|---|---|---|---|---|
+| [P.A1] | [clause] | [premise] | [classification] | [step] | [test or gap] |
+| [P.T] | [claim] | [conclusion] | TARGET | [direction] | [proof status] |
 
 ## Assumption Stacking Assessment
 

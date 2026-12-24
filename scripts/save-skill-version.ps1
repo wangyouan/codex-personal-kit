@@ -1,7 +1,7 @@
 #Requires -Version 7.0
-# Capture the current working tree. Never install or overwrite a local snapshot.
+# Capture the working tree, or the installed pre-formalecon baseline. Never overwrite a snapshot.
 param(
-    [ValidateSet('v1.2.0', IgnoreCase = $false)][string]$Version = 'v1.2.0',
+    [ValidateSet('v1.2.0','pre-formalecon','formalecon', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
@@ -11,12 +11,23 @@ $ErrorActionPreference = 'Stop'
 if ($Apply -and $DryRun) { throw 'Use either -Apply or -DryRun, not both.' }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $CodexHome = Resolve-PersonalKitHome $CodexHome $repoRoot
+Assert-PersonalKitPath (Join-Path $repoRoot 'skills-manifest.toml')
+$vendor = @(Select-PersonalKitSkill $repoRoot | Where-Object mode -eq 'vendor')
+$hasLean = 'formal-econ-lean' -cin $vendor.install_name
+if (!$Version) { $Version = if ($hasLean) { 'formalecon' } else { 'v1.2.0' } }
+if ($Version -eq 'pre-formalecon') {
+    # Capture the actual installation, including local routing code revisions.
+    $vendor = @($vendor | Where-Object install_name -ne 'formal-econ-lean')
+    if ((Get-PersonalKitFiles -Path "$CodexHome/skills/formal-econ-lean").Count) {
+        throw 'The Lean skill is already installed. Cannot capture a pre-upgrade baseline.'
+    }
+} elseif ($hasLean -ne ($Version -eq 'formalecon')) {
+    throw 'Snapshot name does not match the skill set in this checkout.'
+}
 $archive = Join-Path $CodexHome 'archive/personal-kit'
 $destination = Join-Path $archive $Version
 Assert-PersonalKitPath $destination
 if (Test-Path -LiteralPath $destination) { throw "Snapshot already exists: $destination" }
-Assert-PersonalKitPath (Join-Path $repoRoot 'skills-manifest.toml')
-$vendor = @(Select-PersonalKitSkill $repoRoot | Where-Object mode -eq 'vendor')
 if ('research-orchestrator' -cnotin $vendor.install_name) { throw "Missing $Version research-orchestrator in manifest." }
 if (!$Apply) { Write-Host "Preview $destination (pass -Apply to write)" }
 
@@ -25,7 +36,9 @@ $id = '.pending-' + [guid]::NewGuid().ToString('N')
 $stage = Join-Path $archive $id
 $changes = @(
     foreach ($entry in $vendor) {
-        Get-PersonalKitChanges -Source (Join-Path $repoRoot $entry.source_path) -Root $stage -Relative "skills/$($entry.install_name)"
+        $relative = "skills/$($entry.install_name)"
+        $source = if ($Version -eq 'pre-formalecon') { Join-Path $CodexHome $relative } else { Join-Path $repoRoot $entry.source_path }
+        Get-PersonalKitChanges -Source $source -Root $stage -Relative $relative
     }
 )
 Write-Host "$Version snapshot: $($vendor.Count) skills, $($changes.Count) portable files"

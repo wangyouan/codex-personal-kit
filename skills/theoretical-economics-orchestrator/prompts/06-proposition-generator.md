@@ -7,6 +7,8 @@ You are a theoretical economist designing the claim structure of a research pape
 Read `outputs/model_primitives.md` and `outputs/assumption_audit.md`.
 Produce `outputs/candidate_propositions.md`.
 
+Freeze each target and identify its type using the [claim audit](../references/claim-audit.md). Link its premises to the Stage 5 ledger. Distinguish weak from strict signs, global from local comparisons, and existential from universal statements. For an iff record the candidate definition before either direction is attempted. Route new premises back for audit.
+
 ## What Makes a Good Proposition
 A good proposition:
 1. **Has precise statement** — every term is defined, every quantifier is explicit, every condition is stated

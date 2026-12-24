@@ -21,6 +21,8 @@ This gate does not verify that proofs are complete. Proof sketches are expected 
 
 ## Evaluation Criteria
 
+Use the [claim audit](../references/claim-audit.md). First collect evidence only, with source anchors, feasibility witness, hidden premises, unused hypotheses and suspect steps. Then have a fresh judge recheck decisive evidence and record a disposition for every finding. If independent review is unavailable, label self-review. A sketch verdict never certifies a complete proof. For machine checks record the separate `formal-econ-lean` result.
+
 For EACH proof sketch in proof_sketches.md:
 
 ### Check 1 — Honest Annotation
@@ -60,6 +62,8 @@ For lemmas listed as "needed" in proof_sketches.md: are they plausibly true give
 
 ## Verdict Rules
 
+Apply FAIL first. A contradictory premise set, assumed conclusion, unsupported change of meaning, failed required lemma or validated counterexample forces FAIL for the affected claim. Return to the responsible stage and recheck dependents. Exclude failed supporting claims from the accepted argument. A failed dependency of a core result is a core failure. Any case outside the PASS or CONDITIONAL PASS criteria fails this gate pending revision.
+
 **PASS:**
 - Check 1: PASS for all propositions
 - Check 4: no FAIL
@@ -89,6 +93,8 @@ Write the gate result to `gates/gate-04-proof-integrity.md`:
 **Verdict:** PASS / CONDITIONAL PASS / FAIL
 
 **Per-proposition check summary:**
+Review mode and evidence log (finding, source, reproducible check, disposition and reason):
+
 | Proposition | Check 1 | Check 2 | Check 3 | Check 4 | Check 5 | Check 6 |
 |------------|---------|---------|---------|---------|---------|---------|
 | P_E1 | ✓/✗ | ✓/⚠️/✗ | ✓/⚠️/✗ | ✓/⚠️/✗ | ✓/⚠️/✗ | ✓/⚠️/✗ |

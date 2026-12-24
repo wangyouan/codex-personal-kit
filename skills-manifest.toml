@@ -353,6 +353,16 @@ exportable = true
 post_install = "Third-party MIT skill; preserve LICENSE and attribution."
 
 [[skill]]
+name = "formal-econ-lean"
+mode = "vendor"
+source_path = "skills/formal-econ-lean"
+install_name = "formal-econ-lean"
+source_repo = "wangyouan/codex-personal-kit"
+source_ref = "main"
+exportable = true
+post_install = "Optional Lean 4 verification. Keep the external FormalEconomics checkout, matching elan toolchain and Mathlib caches outside the kit. Set FORMAL_ECON_DIR locally."
+
+[[skill]]
 name = "zotero-librarian"
 mode = "vendor"
 source_path = "skills/zotero-librarian"

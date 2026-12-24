@@ -6,6 +6,18 @@ This repository is the shared source of truth for portable Codex skills, rules, 
 
 The `main` branch includes [grant tools and editable diagrams](skills/econ-fin-grants/references/sources.md) and [Codex-led research checks](skills/research-orchestrator/SKILL.md). Codex applies [local routing preferences](skills/research-orchestrator/references/routing.md#本机偏好) to eligible tasks, uses strong models for reviews and verifies the results locally. Usage checks are optional diagnostics. See [data scope and model selection](skills/research-orchestrator/references/routing.md) and [reversible upgrades](docs/releases.md).
 
+[Theory work](skills/theoretical-economics-orchestrator/SKILL.md) defaults to L2. It connects economic assumptions and counterexamples to testable predictions. [Lean verification](skills/formal-econ-lean/SKILL.md) is optional. See the [local upgrade and rollback steps](docs/releases.md#formalecon).
+
+### Verify the theory examples
+
+From the repository root in PowerShell 7, use the Anaconda `codex` interpreter as `$python` and point `FORMAL_ECON_DIR` to a prepared external checkout. The credit example tests a counterexample and both directions of its repair. The second example checks a payoff-only implication of the Holmström model and a Bayesian persuasion lemma. It requires built `Papers.Holmstrom1979.SignalModel` and `Papers.KamenicaGentzkow2011.InducedBeliefs` imports. For an isolated build add `--library` with the local module root.
+
+```powershell
+$verify = './skills/formal-econ-lean/scripts/verify.py'
+& $python -B -X utf8 $verify --source tests/fixtures/formalecon/Credit.lean --decl Credit.counterexample --decl Credit.increase_iff
+& $python -B -X utf8 $verify --source tests/fixtures/formalecon/Signals.lean --decl Incentives.no_payoff_only_improvement --decl Papers.KamenicaGentzkow2011.Environment.EquilibriumActionRule.senderUtilityAtBelief_le_of_isOptimal_of_inducesBelief
+```
+
 ## Layout
 
 ```text

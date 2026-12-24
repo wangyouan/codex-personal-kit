@@ -1,6 +1,6 @@
 # 技能版本与本机回退
 
-最新正式标签为 v1.1.0。`main` 上的研究协作更新沿用 v1.2.0 候选快照名，仅供本机切换。清单 `[kit]` 中的 `version = 2` 表示清单格式，保持原值。
+最新正式标签为 v1.1.0。`main` 的理论更新含 27 个自管技能、432 个可移植文件。升级方法见 [FormalEcon](#formalecon)。清单 `[kit]` 中的 `version = 2` 表示清单格式，保持原值。
 
 2026-12-19 的 `main` 含 26 个自管技能、427 个可移植文件。相较下表的 RC3 多了本地表格处理脚本。符合授权范围的执行任务优先交给 Gemini Helium，复核另行分工。详见[实测记录](helium-evaluation.md)和[当前路由](../skills/research-orchestrator/references/routing.md)。已保存的同名快照不会自动更新，切换前请核对内容。
 
@@ -32,24 +32,27 @@ v1.1.0 新增 `econ-fin-research-design`、`econ-fin-grants` 和 `econ-fin-empir
 
 RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个入口。实测直连和 Claude Code 2.1.347 转接均返回 `deepseek-v4-pro`，CodeBuddy 2.191.3 返回 `minimax-m4`。用虚构样例核对过滤缺失值时是否保留零值，再由 Python 独立复算。Claude Code 初试出现连接重置，改用隔离的兼容接口配置后完成验证。未查询余额，未修改全局 Claude 配置。详见[个人 DeepSeek Pro](../skills/research-orchestrator/references/routing.md#个人-deepseek-pro)。
 
-## 从 v1.1.0 试用新版
+## FormalEcon
 
-在**含新版脚本的仓库根目录**用 PowerShell 7 操作。以下命令分步执行，先看预览再决定是否执行对应的 `-Apply`。无需切换 Git 分支。若 Codex 目录不在 `~/.codex`，给每条命令传入相同的 `-CodexHome`。
+本次更新使用两个本机快照名，保留历史快照和 Git 标签。旧版 v1.2.0 快照仍有 26 个技能，可能早于模型偏好更新。`pre-formalecon` 记录升级前实际安装的 26 个技能，`formalecon` 从新版工作树保存 27 个技能。两者均不包含账户配置、模型偏好、Lean 工具链或编译缓存。模型偏好单独在本机备份，切换只影响受管技能。
+
+用 PowerShell 7 在含新版脚本的仓库根目录执行。非标准主目录需给各命令传入相同的 `-CodexHome`。只创建缺少的快照，已存在时先核对来源，脚本不会覆盖。已有完整的 26 个技能时先确认安装内容，若有本地改动须单独备份和审阅。全新空目录跳过保存旧版的两条命令。
 
 ```powershell
-# 现有安装应匹配 v1.1.0 快照，预期为零改动。
-.\scripts\switch-skill-version.ps1 -Version v1.1.0 -DryRun
-
-# 从当前工作树保存一次。已存在该版本时跳过这两条，先核对来源。
-.\scripts\save-skill-version.ps1 -Version v1.2.0 -DryRun
-.\scripts\save-skill-version.ps1 -Version v1.2.0 -Apply
-
-# 确认预览仅涉及基金和研究协作，再切换。
-.\scripts\switch-skill-version.ps1 -Version v1.2.0 -DryRun
-.\scripts\switch-skill-version.ps1 -Version v1.2.0 -Apply
+.\scripts\save-skill-version.ps1 -Version pre-formalecon -DryRun
+.\scripts\save-skill-version.ps1 -Version pre-formalecon -Apply
+.\scripts\save-skill-version.ps1 -Version formalecon -DryRun
+.\scripts\save-skill-version.ps1 -Version formalecon -Apply
+.\scripts\switch-skill-version.ps1 -Version formalecon -DryRun
+.\scripts\switch-skill-version.ps1 -Version formalecon -Apply
 ```
 
-保存只收录清单中自管技能的可移植文件，包含工作树中符合规则的未提交内容。先核对 Git 状态、源文件和版本，避免提前占用正式版本名。保存不更改已启用的技能，也不覆盖同名快照。再次启用已有版本只需切换。
+退回本次更新前的实际安装时执行下列命令。重新启用新版时将参数改为 `formalecon`。脚本校验快照和现有安装，遇到后续修改或混装会停止。切换后新开会话。
+
+```powershell
+.\scripts\switch-skill-version.ps1 -Version pre-formalecon -DryRun
+.\scripts\switch-skill-version.ps1 -Version pre-formalecon -Apply
+```
 
 ## 回退
 
@@ -73,4 +76,4 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.0.0 v1.1.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
 
-新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 v1.2.0 快照，再切换到 v1.2.0。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。
+新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 `formalecon` 快照，再切换到 `formalecon`。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。

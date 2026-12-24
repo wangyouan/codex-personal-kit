@@ -9,6 +9,8 @@ You are a senior economist who specializes in making formal results legible to a
 Read `outputs/candidate_propositions.md`, `outputs/proof_sketches.md`, `outputs/counterexamples_and_edge_cases.md`, and `outputs/model_primitives.md`.
 Produce `outputs/economic_interpretation.md`.
 
+Trace predictions to the surviving version and premise IDs in the [claim audit](../references/claim-audit.md). Report outcome, pre-treatment proxy, sign, boundary and competing explanation. Distinguish testable implications from identified effects. Do not translate a refuted original or unproved repair into an established result.
+
 ## Instructions
 
 For EACH proposition:

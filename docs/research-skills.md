@@ -40,14 +40,15 @@
 
 ## 现有技能如何配合
 
-下表覆盖 v1.2.0 候选版的 26 个仓库自管包，包括兼容入口和辅助工具。研究设计、论文、基金和实证入口都能单独使用。交叉链接以技能目录为基准，缺少同级技能时按本入口的简要核查方式工作。
+下表覆盖当前的 27 个仓库自管包，包括兼容入口和辅助工具。研究设计、论文、基金和实证入口都能单独使用。交叉链接以技能目录为基准，缺少同级技能时按本入口的简要核查方式工作。
 
 | 工作 | 技能 | 启动条件和职责 |
 |---|---|---|
 | 多人分工和交叉验证 | [research-orchestrator](../skills/research-orchestrator/SKILL.md) | Codex 统筹验收，授权范围内按本机偏好派发，GLM-5.4 拟稿，M4、GLM-5.4、Kimi 独立审阅。审核及备用禁用 Flash |
 | 选题、论文、基金 | `econ-fin-research-design`、`econ-fin-writing`、`econ-fin-grants` | 以上三个入口。比较题目、组织论证、申报辅导各有对应的交付物 |
 | 审稿 | `academic-paper-reviewer` | 正式报告、方法审阅与复审。只读原稿。局部写作建议无需启动多人模拟 |
-| 理论 | `theoretical-economics-orchestrator` | 要建正式模型、推导命题或组织理论项目时启用。解释理论贡献可以直接在写作中完成 |
+| 理论 | `theoretical-economics-orchestrator` | L1 讨论直觉，日常 L2 推导和审查假设并给出可检验预测，L3 深入检查核心命题，L4 交接机器验证。写作中解释理论贡献可直接完成 |
+| 形式化 | `formal-econ-lean` | 按[验证记录](../skills/formal-econ-lean/references/verification.md)核对原文、证明、反例和修正版。工具链留在项目外，日常 L2 无需安装 Lean |
 | 文献 | `systematic-literature-review`、`get-review-theme`、`check-review-alignment` | 前者统一承担主题提取、系统综述、引文核查。后两者保留旧调用。定点查新不启动整篇综述和渲染 |
 | 文库与原始披露 | `zotero-librarian`、`sec-edgar` | 分别处理 Zotero 文库维护、美国证券披露与 XBRL。引用检查不触发文库变更。EDGAR 需独立核验接口与口径 |
 | 实证分析 | [econ-fin-empirical](../skills/econ-fin-empirical/SKILL.md) | 按方法选识别与推断口径，再按用户要求、项目环境和具体实现选择软件 |

@@ -306,6 +306,30 @@ source_path = "skills/get-review-theme"
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'later revision') 'Fresh install failed.'
     Invoke-SyncTest $switch $upgrade
     Assert-SyncTest (!(Test-Path -LiteralPath "$fakeHome/backups")) 'Repeated install changed files.'
+    # The routing update postdates the first 26-skill snapshot. Capture what
+    # was really installed, including edits absent from the current checkout.
+    Set-SyncFixture "$fakeHome/$orchestrator" 'local routing update'
+    Set-SyncFixture "$fakeHome/research-orchestrator.json" '{}'
+    $formal = 'skills/formal-econ-lean/SKILL.md'
+    Set-SyncFixture "$repo/$formal" 'formal verification'
+    $rows += @('[[skill]]','name = "formal-econ-lean"','install_name = "formal-econ-lean"',
+               'source_path = "skills/formal-econ-lean"','mode = "vendor"')
+    Set-SyncFixture "$repo/skills-manifest.toml" (($rows + $external) -join [Environment]::NewLine)
+    $pre = @('-Version','pre-formalecon','-Apply')
+    $post = @('-Version','formalecon','-Apply')
+    Invoke-SyncTest $save $pre
+    Invoke-SyncTest $save $post
+    Invoke-SyncTest $switch $post
+    Assert-SyncTest ([IO.File]::Exists("$fakeHome/$formal")) 'Lean entry missing.'
+    Set-SyncFixture "$fakeHome/$formal" 'local edit'
+    Invoke-SyncTest $switch $pre -ExpectFailure
+    Set-SyncFixture "$fakeHome/$formal" 'formal verification'
+    Invoke-SyncTest $switch $pre
+    Assert-SyncTest (![IO.File]::Exists("$fakeHome/$formal") -and
+        [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'local routing update' -and
+        [IO.File]::ReadAllText("$fakeHome/research-orchestrator.json") -ceq '{}') 'Lost the actual pre-upgrade state.'
+    Invoke-SyncTest $switch $upgrade
+    Invoke-SyncTest $switch $post
     Write-Output 'Sync integration tests passed.'
 } finally {
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
