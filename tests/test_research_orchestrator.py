@@ -40,6 +40,9 @@ def stream(step, model=None):
 
 class RoutingTests(unittest.TestCase):
     def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.preferences = Path(tmp) / "research-orchestrator.json"
+        self.enterContext(patch.object(delegate, "PREFERENCES", self.preferences))
         self.enterContext(patch.dict(os.environ, {}, clear=True))
         self.run = self.enterContext(patch.object(cli, "_run", return_value=(0, json.dumps(quota()))))
         self.http = self.enterContext(patch.object(delegate, "request_text", return_value=ANSWER))
@@ -54,6 +57,58 @@ class RoutingTests(unittest.TestCase):
             code = delegate.main(list(args))
         self.assertEqual(code, 0 if ok else 1, output.getvalue())
         return json.loads(output.getvalue())
+
+    def test_local_order_and_disabled_channels_do_not_expand_permissions(self):
+        self.preferences.write_text(json.dumps({
+            "disabled": ["agy-claude", "claude-deepseek"],
+            "public": {"execute": ["xmu-m4", "codebuddy", "agy-helium"]},
+        }), encoding="utf-8-sig")
+        for args, expected in (
+            ([], ["ollama"]), (["--scope", "campus"], ["xmu", "ollama"]),
+            (["--scope", "public"], ["xmu-m4", "codebuddy", "agy-helium"]),
+            (["--scope", "public", "--role", "english"], ["codebuddy-kimi", "agy-neon"]),
+            (["--scope", "approved", "--providers", "codebuddy,xmu-m4"], ["codebuddy", "xmu-m4"]),
+        ):
+            self.assertEqual([r["provider"] for r in self.invoke(*args)["routes"]], expected)
+        for mode in ("--apply", "--check"):
+            for provider in ("agy-claude", "claude-deepseek", "xmu-m4,agy-claude"):
+                report = self.invoke("--scope", "approved", "--providers", provider, mode, ok=False)
+                self.assertEqual(report["status"], "provider_disabled")
+        self.brief.assert_not_called()
+        self.run.assert_not_called()
+        self.http.assert_not_called()
+        self.catalog.assert_not_called()
+        self.assertFalse(any("claude" in r["provider"] for r in self.invoke("--check")["routes"]))
+
+    def test_preferences_fail_closed_and_never_add_paid_routes(self):
+        for config in ("{", "[]", '{"disabled":"agy-claude"}', '{"disable":[]}',
+                       '{"public":{"review":["xmu"]}}', '{"public":{"execute":["deepseek-pro"]}}',
+                       '{"public":{"execute":["xmu-m4","xmu-m4"]}}', '{"public":{"bad":[]}}'):
+            self.preferences.write_text(config, encoding="utf-8")
+            self.assertEqual(self.invoke("--scope", "public", "--apply", ok=False)["status"],
+                             "invalid_preferences")
+        self.preferences.write_text('{"disabled":["agy-helium","ollama"]}', encoding="utf-8")
+        self.assertEqual(self.invoke("--apply", ok=False)["status"], "no_route")
+        self.assertEqual(self.invoke("--scope", "public", "--providers", "agy-helium-high",
+                                     "--apply", ok=False)["status"], "provider_disabled")
+        self.brief.assert_not_called()
+        self.run.assert_not_called()
+        self.http.assert_not_called()
+
+    def test_xmu_first_without_preflight_and_english_fallback(self):
+        self.preferences.write_text('{"public":{"execute":["xmu-m4","codebuddy"]}}', encoding="utf-8")
+        self.assertEqual(self.invoke("--scope", "public", "--apply")["provider"], "xmu-m4")
+        self.run.assert_not_called()
+        self.catalog.assert_not_called()
+        self.http.side_effect = RuntimeError("quota")
+        self.run.return_value = 0, json.dumps({"type": "result", "is_error": False, "result": "ok",
+                                               "modelUsage": {"minimax-m4": {}}})
+        self.assertEqual(self.invoke("--scope", "public", "--apply")["provider"], "codebuddy")
+        self.run.side_effect = [
+            (1, json.dumps({"type": "result", "is_error": True, "error": {"code": 429}})),
+            (0, stream({"step_type": "agent_response"}, "gemini-4-neon-high"))]
+        result = self.invoke("--scope", "public", "--role", "english", "--apply")
+        self.assertEqual([r["provider"] for r in result["routes"]], ["codebuddy-kimi", "agy-neon"])
 
     def test_preview_and_check_do_not_read_or_delegate(self):
         self.assertEqual(self.invoke()["status"], "preview")
@@ -232,7 +287,7 @@ class RoutingTests(unittest.TestCase):
                     "code": "gemini-helium-high", "data": "gemini-helium-xhigh",
                     "review": "minimax-m4", "check": "mm-m4", "code-review": "minimax-m4",
                     "theory": "gemini-4-neon-high", "writing": "glm-5.4", "email": "glm-5.4",
-                    "english": "claude-sonnet-5-5-low", "extract": "gemini-helium-low",
+                    "english": "kimi-k3.1-pro", "extract": "gemini-helium-low",
                     "bulk": "deepseek-v4.1-flash"}
         self.assertEqual(set(expected), set(delegate.ROLES))
         for role, model in expected.items():
@@ -240,7 +295,7 @@ class RoutingTests(unittest.TestCase):
                 self.run.reset_mock()
                 self.http.reset_mock()
                 self.run.return_value = (0, json.dumps({"type": "result", "is_error": False,
-                    "result": "ok", "modelUsage": {model: {}}}) if model in ("minimax-m4", "glm-5.4")
+                    "result": "ok", "modelUsage": {model: {}}}) if model in cli.CODEBUDDY_MODELS.values()
                     else stream({"step_type": "agent_response"}, model))
                 args = [] if role == "execute" else ["--role", role]
                 result = self.invoke("--scope", "public", *args, "--apply")

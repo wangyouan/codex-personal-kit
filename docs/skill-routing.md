@@ -6,7 +6,7 @@
 
 | 想做什么 | 首选 | 分界 |
 |---|---|---|
-| 分工、交叉复核、切换备用模型 | [research-orchestrator](../skills/research-orchestrator/SKILL.md) | 允许外传的执行任务优先 Helium。按[实测与任务分档](helium-evaluation.md)选择强度，按[资料范围和角色](../skills/research-orchestrator/references/routing.md)直接调用。Codex 验收，复核另选模型。校内材料只走获准的校内或本机渠道 |
+| 分工、交叉复核、切换备用模型 | [research-orchestrator](../skills/research-orchestrator/SKILL.md) | 公开任务遵循[本机偏好](../skills/research-orchestrator/references/routing.md#本机偏好)。选用 Helium 时按[实测与任务分档](helium-evaluation.md)选择强度，按[资料范围和角色](../skills/research-orchestrator/references/routing.md)直接调用。Codex 验收，复核另选模型。校内材料只走获准的校内或本机渠道 |
 | 比较研究问题、文献新意、数据可行性 | [econ-fin-research-design](../skills/econ-fin-research-design/SKILL.md) | 讨论机制可停在构想，正式模型交给理论技能 |
 | 中文或英文论文、回复审稿人 | [econ-fin-writing](../skills/econ-fin-writing/SKILL.md) | 中文强调制度与政策，英文强调理论预测和证据。原样翻译不重构主张 |
 | 基金选题、科学问题、研究基础和内部评阅 | [econ-fin-grants](../skills/econ-fin-grants/SKILL.md) | 同一选题可复用论文的事实，另核对年度指南、相近立项、政策需求和申请人积累 |

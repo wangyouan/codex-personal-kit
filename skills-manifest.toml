@@ -13,7 +13,7 @@ install_name = "research-orchestrator"
 source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
-post_install = "Python 3.10+ for bounded delegation and local CSV operations. Configure Antigravity for Gemini Helium execution. Review routes exclude Flash. Personal DeepSeek Pro is opt-in, directly or via native Claude Code. Configure credentials, fallback CLIs and local Ollama separately on each machine."
+post_install = "Python 3.10+ for bounded delegation and local CSV operations. Set provider order and exclusions in the optional local research-orchestrator.json. Review routes exclude Flash. Personal DeepSeek Pro is opt-in. Configure credentials, fallback CLIs and local Ollama separately on each machine."
 
 [[skill]]
 name = "econ-fin-research-design"

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -29,6 +30,8 @@ def events(model, error=None):
 
 class HeliumRouting(unittest.TestCase):
     def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(delegate, "PREFERENCES", Path(tmp) / "preferences.json"))
         self.enterContext(patch.dict(os.environ, {}, clear=True))
         self.enterContext(patch.object(delegate, "_brief", return_value="Extract A, B and C."))
         self.run = self.enterContext(patch.object(cli_workers, "_run"))

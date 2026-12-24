@@ -44,7 +44,7 @@
 
 | 工作 | 技能 | 启动条件和职责 |
 |---|---|---|
-| 多人分工和交叉验证 | [research-orchestrator](../skills/research-orchestrator/SKILL.md) | Codex 统筹验收，授权范围内优先让 Gemini Helium 执行，GLM-5.4 拟稿，M4、GLM-5.4、Kimi 独立审阅。审核及备用禁用 Flash |
+| 多人分工和交叉验证 | [research-orchestrator](../skills/research-orchestrator/SKILL.md) | Codex 统筹验收，授权范围内按本机偏好派发，GLM-5.4 拟稿，M4、GLM-5.4、Kimi 独立审阅。审核及备用禁用 Flash |
 | 选题、论文、基金 | `econ-fin-research-design`、`econ-fin-writing`、`econ-fin-grants` | 以上三个入口。比较题目、组织论证、申报辅导各有对应的交付物 |
 | 审稿 | `academic-paper-reviewer` | 正式报告、方法审阅与复审。只读原稿。局部写作建议无需启动多人模拟 |
 | 理论 | `theoretical-economics-orchestrator` | 要建正式模型、推导命题或组织理论项目时启用。解释理论贡献可以直接在写作中完成 |

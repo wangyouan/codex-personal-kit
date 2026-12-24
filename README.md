@@ -4,7 +4,7 @@ This repository is the shared source of truth for portable Codex skills, rules, 
 
 **Latest tag [v1.1.0](https://github.com/wangyouan/codex-personal-kit/tree/v1.1.0)** · [Release history and local rollback](docs/releases.md) · [Skill guide](docs/skill-routing.md)
 
-The `main` branch includes [grant tools and editable diagrams](skills/econ-fin-grants/references/sources.md) and [Codex-led research checks](skills/research-orchestrator/SKILL.md). Codex delegates eligible execution to Gemini Helium, uses strong models for reviews and verifies the results locally. Usage checks are optional diagnostics. See [data scope and model selection](skills/research-orchestrator/references/routing.md) and [reversible upgrades](docs/releases.md).
+The `main` branch includes [grant tools and editable diagrams](skills/econ-fin-grants/references/sources.md) and [Codex-led research checks](skills/research-orchestrator/SKILL.md). Codex applies [local routing preferences](skills/research-orchestrator/references/routing.md#本机偏好) to eligible tasks, uses strong models for reviews and verifies the results locally. Usage checks are optional diagnostics. See [data scope and model selection](skills/research-orchestrator/references/routing.md) and [reversible upgrades](docs/releases.md).
 
 ## Layout
 

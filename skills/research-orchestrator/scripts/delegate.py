@@ -1,8 +1,9 @@
-"""Codex delegates one bounded brief. Helium leads authorized execution. Preview by default."""
+"""Codex delegates one bounded brief using local routing preferences. Preview by default."""
 
 import argparse
 import json
 import os
+from pathlib import Path
 import sys
 
 import table_worker
@@ -47,8 +48,10 @@ PUBLIC = {
     "theory": ("agy-neon", "codebuddy-kimi", "codebuddy", "xmu-m4"),
     "writing": ("codebuddy-glm", "xmu-glm", "codebuddy", "codebuddy-kimi"),
     "email": ("codebuddy-glm", "agy-helium", "xmu-glm"),
-    "english": ("agy-claude", "codebuddy-kimi", "agy-neon"),
+    "english": ("codebuddy-kimi", "agy-neon"),
 }
+PREFERENCES = (Path(os.environ["CODEX_HOME"]) if os.environ.get("CODEX_HOME")
+               else Path.home() / ".codex") / "research-orchestrator.json"
 FLASH_ROLES = {"execute", "organize", "extract", "bulk"}
 SCOPES = {"local": ("ollama",), "campus": ("xmu", "ollama")}
 MAX_BYTES = 16_384
@@ -59,13 +62,39 @@ def _reason(exc):
     return str(exc) if str(exc) in FAILURES else "failed"
 
 
-def _routes(args):
+def _preferences():
+    """Local policy can narrow defaults, never authorize a new destination."""
+    if not PREFERENCES.is_absolute():
+        raise ValueError
+    try:
+        raw = PREFERENCES.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        return {}, set()
+    config = json.loads(raw)
+    if not isinstance(config, dict) or config.keys() - {"public", "disabled"}:
+        raise ValueError
+    public, disabled = config.get("public", {}), config.get("disabled", [])
+    if not isinstance(public, dict) or not isinstance(disabled, list):
+        raise ValueError
+    if any(not isinstance(p, str) or p not in MODELS for p in disabled):
+        raise ValueError
+    blocked = set(disabled)
+    if blocked & {"agy-helium", "agy-helium-high"}:
+        blocked.update(("agy-helium", "agy-helium-high"))
+    for role, order in public.items():
+        if (role not in PUBLIC or not isinstance(order, list) or not order
+                or any(p not in PUBLIC[role] for p in order) or len(set(order)) != len(order)):
+            raise ValueError
+    return public, blocked
+
+
+def _routes(args, public):
     if args.providers is not None:
         return tuple(args.providers.split(","))
     if args.check and args.scope is None:
         return tuple(MODELS)
     if args.scope == "public":
-        return PUBLIC[args.role]
+        return public.get(args.role, PUBLIC[args.role])
     routes = SCOPES.get(args.scope or "local", ())
     if not args.check and args.role not in FLASH_ROLES:
         return tuple(p for p in routes if "flash" not in MODELS[p].lower())
@@ -117,7 +146,17 @@ def _diagnose(routes):
 
 
 def dispatch(args):
-    providers = _routes(args)
+    try:
+        public, blocked = _preferences()
+    except (OSError, ValueError, RecursionError):
+        return {"status": "invalid_preferences"}
+    providers = _routes(args, public)
+    if args.providers is not None and blocked.intersection(providers):
+        return {"status": "provider_disabled"}
+    if args.providers is None and providers:
+        providers = tuple(p for p in providers if p not in blocked)
+        if not providers:
+            return {"status": "no_route"}
     if (not providers or (args.timeout is not None and not 1 <= args.timeout <= 300)
             or len(set(providers)) != len(providers)
             or any(p not in MODELS for p in providers) or os.environ.get("RESEARCH_WORKER")):
@@ -215,7 +254,7 @@ def main(argv=None):
     parser.add_argument("--providers", help="Exact ordered allowlist, required for approved: " + ",".join(MODELS))
     parser.add_argument("--role", choices=ROLES, default="execute")
     parser.add_argument("--scope", choices=("local", "campus", "public", "approved"),
-                        help="Default local for briefs. Bare --check queries all providers.")
+                        help="Default local for briefs. Bare --check queries enabled providers.")
     parser.add_argument("--input", default="-", help="Short UTF-8 brief or - for stdin")
     parser.add_argument("--table", help="Local CSV. Send the header and task only. Requires a new .csv output.")
     parser.add_argument("--output", help="New reply file, required for local and campus. Omits text from stdout.")

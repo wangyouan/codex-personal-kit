@@ -3,10 +3,28 @@
 ## 资料权限
 
 - `local` 是默认范围，只走本机 Ollama。仅限校内和本机用 `campus`。该范围基础执行依次选校内 `xmu` 和本机千问，审核等非基础任务只走本机。校内地址不保证其余模型都部署在校内。材料禁止离开校内时不可改走外部服务。
-- `public` 用于允许公开传输的任务，按下表直接尝试。仅有指定服务许可时用 `approved` 并明确提供 `--providers`。名单是严格有序的白名单，不追加默认备用。只获 Google 许可时可列 `agy-helium`，如需多个档位逐个列出。
+- `public` 用于允许公开传输的任务，按本机偏好或默认顺序直接尝试。仅有指定服务许可时用 `approved` 并明确提供 `--providers`。名单是严格有序的白名单，不追加默认备用。只获 Google 许可时可列 `agy-helium`，如需多个档位逐个列出。
 - `--role` 默认是 `execute`。显式选择渠道时也要指定正确角色，避免把审核当执行。原来的代码检查改用 `code-review`。本地及限校内任务须指定 `--output` 新文件，其他受限答复也应使用该选项。每次仅处理一份简报，默认不向外部模型开放项目或工具。
 
-## 公开简报的主备顺序
+## 本机偏好
+
+脚本每次读取 `$CODEX_HOME/research-orchestrator.json`，未设置 `CODEX_HOME` 时使用 `~/.codex/research-orchestrator.json`。文件可省略。仅在用户要求持久调整时修改，保留其他角色和停用项。配置留在本机，不写入凭据或额度数值。
+
+```json
+{
+  "disabled": ["agy-claude", "claude-deepseek"],
+  "public": {
+    "execute": ["xmu-m4", "codebuddy", "agy-helium"],
+    "writing": ["xmu-glm", "codebuddy-glm", "codebuddy-kimi"]
+  }
+}
+```
+
+`public` 仅对公开任务的自动派发生效。每个角色可重排或缩短下表的候选名单，未列出的角色沿用默认顺序。`disabled` 适用于所有范围、备用和诊断。显式名单命中停用项会整次拒绝，返回 `provider_disabled`。配置无效时返回 `invalid_preferences`，自动名单为空时返回 `no_route`。先修复配置或由 Codex 在原权限内处理。不要为绕过限制改用其他入口。
+
+改动后用 `delegate.py --scope public --role execute` 等命令预览受影响角色，不加 `--check` 或 `--apply`。预览不查询额度。常规任务照常直接执行。
+
+## 公开简报的默认主备顺序
 
 先按工作内容分档。已知列和规则的去重、分组、排序走 `organize`。需要判断口径、构造跨期权重或处理多表关系时再用 `data`。改写程序走 `code`，评价现有程序走 `code-review`，算式复核走 `check`。对于前后相继的编写和审核，给审核者原始规格和候选产物，不附执行者的自我评价。
 
@@ -26,7 +44,7 @@
 | `theory` 理论与反例 | Neon High → Kimi → CodeBuddy M4 → 厦大 M4 |
 | `writing` 中文 | CodeBuddy GLM-5.4 → 厦大 GLM-5.4 → CodeBuddy M4 → Kimi |
 | `email` 只拟稿 | CodeBuddy GLM-5.4 → Helium High → 厦大 GLM-5.4 |
-| `english` 英文 | Claude Sonnet → Kimi → Neon High |
+| `english` 英文 | Kimi → Neon High |
 
 Flash 只允许用于 `execute`、`organize`、`extract`、`bulk` 四类基础任务。审核、复算、写作、数据分析和代码任务无论自动还是显式主备，均在读取材料前排除 Flash。私密内容无法派给强模型时由 Codex 本地处理。
 
