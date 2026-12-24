@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Only switch complete installations between verified local snapshots.
 param(
-    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
+    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0-rc3','v1.2.0','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
@@ -17,17 +17,20 @@ $managed = @($manifest | Where-Object mode -eq 'vendor' | Select-Object -ExpandP
 $legacy = @($manifest | Where-Object { $_.mode -eq 'archive' -and $_.install_name -like 'nsfc-*' } |
     Select-Object -ExpandProperty install_name)
 $added = 'econ-fin-empirical','econ-fin-grants','econ-fin-research-design'
-$v12 = @($managed | Where-Object { $_ -ne 'formal-econ-lean' })
-$v11 = @($v12 | Where-Object { $_ -ne 'research-orchestrator' })
+$candidate = @($managed | Where-Object { $_ -ne 'formal-econ-lean' })
+$v11 = @($candidate | Where-Object { $_ -ne 'research-orchestrator' })
 $releases = [ordered]@{
     'v1.0.0' = @($v11 | Where-Object { $_ -notin $added }) + $legacy
     'v1.1.0' = $v11
-    'v1.2.0' = $v12
-    'pre-formalecon' = $v12
+    'v1.2.0-rc3' = $candidate
+    'pre-formalecon' = $candidate
     'formalecon' = $managed
-    'output-budget' = $managed
+    'v1.2.0' = $managed
 }
 
+Assert-KitSnapshotLayout (Join-Path $CodexHome 'archive/personal-kit')
+# Keep commands in existing backup receipts usable without a second snapshot.
+if ($Version -eq 'output-budget') { $Version = 'v1.2.0' }
 if (!$Apply) { Write-Host "Preview $Version (pass -Apply to write)" }
 $snapshots = @{}
 foreach ($tag in $releases.Keys) {
@@ -45,7 +48,7 @@ foreach ($name in ($managed + $legacy)) {
     foreach ($key in $files.psbase.Keys) { $current["$name/$key"] = $files[$key] }
 }
 $matchesRelease = @($snapshots.Keys | Where-Object { Test-KitFileMap $current $snapshots[$_].Files })
-if (!$current.psbase.Count -and $Version -in 'v1.2.0','formalecon','output-budget') {
+if (!$current.psbase.Count -and $Version -in 'v1.2.0-rc3','formalecon','v1.2.0') {
     $matchesRelease = @('empty')
 } elseif (!$matchesRelease.Count) {
     throw "Local edits, mixed installation or missing source snapshot in $CodexHome. No changes made."

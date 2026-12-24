@@ -199,7 +199,7 @@ source_path = "skills/get-review-theme"
     $baseline = @('shared','nsfc-old')
     $previous = @('shared','econ-fin-empirical','econ-fin-grants','econ-fin-research-design')
     $latest = $previous + 'research-orchestrator'
-    foreach ($name in $latest) { Set-SyncFixture "$repo/skills/$name/SKILL.md" "$name v1.2.0" }
+    foreach ($name in $latest) { Set-SyncFixture "$repo/skills/$name/SKILL.md" "$name v1.2.0-rc3" }
     $rows = foreach ($name in $latest + 'nsfc-old') {
         $mode = if ($name -eq 'nsfc-old') { 'archive' } else { 'vendor' }
         '[[skill]]'
@@ -221,7 +221,7 @@ source_path = "skills/get-review-theme"
     $retired = "$fakeHome/skills/nsfc-old/SKILL.md"
     $fresh = "$fakeHome/skills/econ-fin-grants/SKILL.md"
     $orchestrator = 'skills/research-orchestrator/SKILL.md'
-    $upgrade = @('-Version','v1.2.0','-Apply')
+    $upgrade = @('-Version','v1.2.0-rc3','-Apply')
     Set-SyncFixture "$fakeHome/skills/.system/probe" 'untouched'
     Set-SyncFixture "$fakeHome/skills/fixture/SKILL.md" 'external'
     Set-SyncFixture "$fakeHome/skills/shared/cache/local" 'cache'
@@ -244,23 +244,23 @@ source_path = "skills/get-review-theme"
     # Publish only portable vendor files from the working tree, without installing.
     Set-SyncFixture "$repo/skills/shared/cache/test" 'excluded'
     Set-SyncFixture "$repo/skills/shared/detail [1].md" 'extra'
-    Invoke-SyncTest $save @('-Version','v1.2.0')
-    Assert-SyncTest (!(Test-Path -LiteralPath "$snapshot/v1.2.0")) 'Preview wrote a snapshot.'
+    Invoke-SyncTest $save @('-Version','v1.2.0-rc3')
+    Assert-SyncTest (!(Test-Path -LiteralPath "$snapshot/v1.2.0-rc3")) 'Preview wrote a snapshot.'
     foreach ($key in 'JOPLIN_TOKEN', 'XMU_TOKEN_API_KEY', 'DEEPSEEK_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_AUTH_TOKEN') {
         Set-SyncFixture "$repo/$orchestrator" ('$env:' + $key + '=synthetic-test-value')
         Invoke-SyncTest $save @('-Apply') -ExpectFailure
-        Assert-SyncTest (!(Test-Path -LiteralPath "$snapshot/v1.2.0")) 'Unsafe snapshot published.'
+        Assert-SyncTest (!(Test-Path -LiteralPath "$snapshot/v1.2.0-rc3")) 'Unsafe snapshot published.'
     }
-    Set-SyncFixture "$repo/$orchestrator" 'research-orchestrator v1.2.0'
+    Set-SyncFixture "$repo/$orchestrator" 'research-orchestrator v1.2.0-rc3'
     Invoke-SyncTest $save $upgrade
     Assert-SyncTest (![IO.File]::Exists("$fakeHome/$orchestrator") -and
-        ![IO.File]::Exists("$snapshot/v1.2.0/skills/shared/cache/test") -and
-        [IO.File]::Exists("$snapshot/v1.2.0/skills/shared/detail [1].md")) 'Incorrect snapshot scope.'
+        ![IO.File]::Exists("$snapshot/v1.2.0-rc3/skills/shared/cache/test") -and
+        [IO.File]::Exists("$snapshot/v1.2.0-rc3/skills/shared/detail [1].md")) 'Incorrect snapshot scope.'
     Set-SyncFixture "$repo/$orchestrator" 'later revision'
     Invoke-SyncTest $save $upgrade -ExpectFailure
 
     # Even an individually valid file from a different release is a local edit.
-    Set-SyncFixture $fresh 'econ-fin-grants v1.2.0'
+    Set-SyncFixture $fresh 'econ-fin-grants v1.2.0-rc3'
     Invoke-SyncTest $switch $upgrade -ExpectFailure
     Assert-SyncTest (![IO.File]::Exists("$fakeHome/$orchestrator")) 'Mixed installation accepted.'
     Set-SyncFixture $fresh 'econ-fin-grants v1.1.0'
@@ -270,26 +270,26 @@ source_path = "skills/get-review-theme"
     try { Invoke-SyncTest $switch $upgrade -ExpectFailure } finally { Remove-Item -LiteralPath $link }
     Assert-SyncTest (![IO.File]::Exists("$fakeHome/skills/.system/SKILL.md")) 'Followed an install link.'
     Invoke-SyncTest $switch $upgrade
-    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'research-orchestrator v1.2.0' -and
-        [IO.File]::ReadAllText($fresh) -ceq 'econ-fin-grants v1.2.0') 'Wrong upgrade content.'
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'research-orchestrator v1.2.0-rc3' -and
+        [IO.File]::ReadAllText($fresh) -ceq 'econ-fin-grants v1.2.0-rc3') 'Wrong upgrade content.'
     Invoke-SyncTest $switch $revert
     Assert-SyncTest ([IO.File]::Exists($retired) -and ![IO.File]::Exists("$fakeHome/$orchestrator") -and
-        ![IO.File]::Exists($fresh)) 'Direct rollback from v1.2.0 failed.'
+        ![IO.File]::Exists($fresh)) 'Direct rollback from v1.2.0-rc3 failed.'
     Invoke-SyncTest $switch $upgrade
     Invoke-SyncTest $switch @('-Version','v1.1.0','-Apply')
     Assert-SyncTest (![IO.File]::Exists("$fakeHome/$orchestrator") -and ![IO.File]::Exists($retired) -and
         [IO.File]::ReadAllText($fresh) -ceq 'econ-fin-grants v1.1.0' -and
         [IO.File]::ReadAllText("$fakeHome/skills/fixture/SKILL.md") -ceq 'external' -and
-        [IO.File]::ReadAllText("$fakeHome/skills/shared/cache/local") -ceq 'cache') 'Failed v1.2.0 round trip.'
-    $receipt = "$snapshot/v1.2.0/SHA256.json"
+        [IO.File]::ReadAllText("$fakeHome/skills/shared/cache/local") -ceq 'cache') 'Failed v1.2.0-rc3 round trip.'
+    $receipt = "$snapshot/v1.2.0-rc3/SHA256.json"
     $original = [IO.File]::ReadAllText($receipt)
-    Set-SyncFixture $receipt ($original.Replace('v1.2.0','v1.1.0'))
+    Set-SyncFixture $receipt ($original.Replace('v1.2.0-rc3','v1.1.0'))
     Invoke-SyncTest $switch $upgrade -ExpectFailure
     # Even a self-consistent receipt cannot expand the manifest's scope.
-    $extra = "$snapshot/v1.2.0/skills/.system/SKILL.md"
+    $extra = "$snapshot/v1.2.0-rc3/skills/.system/SKILL.md"
     Set-SyncFixture $extra 'unexpected'
-    $files = Get-PersonalKitFiles -Path "$snapshot/v1.2.0/skills"
-    Set-SyncFixture $receipt (@{Version = 'v1.2.0'; Files = $files} | ConvertTo-Json -Depth 3)
+    $files = Get-PersonalKitFiles -Path "$snapshot/v1.2.0-rc3/skills"
+    Set-SyncFixture $receipt (@{Version = 'v1.2.0-rc3'; Files = $files} | ConvertTo-Json -Depth 3)
     Invoke-SyncTest $switch $upgrade -ExpectFailure
     Assert-SyncTest (![IO.File]::Exists("$fakeHome/skills/.system/SKILL.md")) 'Snapshot extended install scope.'
     Remove-Item -LiteralPath $extra
@@ -331,13 +331,53 @@ source_path = "skills/get-review-theme"
     Invoke-SyncTest $switch $upgrade
     Invoke-SyncTest $switch $post
     Set-SyncFixture "$repo/$orchestrator" 'long output budgets'
-    $budget = @('-Version','output-budget','-Apply')
-    Invoke-SyncTest $save $budget
+    $budget = @('-Version','v1.2.0','-Apply')
+    Invoke-SyncTest $save $upgrade -ExpectFailure
+    Invoke-SyncTest $save @('-Apply')
     Invoke-SyncTest $switch $budget
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'long output budgets') 'Budget switch failed.'
     Invoke-SyncTest $switch $post
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'later revision' -and
         [IO.File]::ReadAllText("$fakeHome/research-orchestrator.json") -ceq '{}') 'Budget rollback changed preferences or previous snapshot.'
+    # Recreate the old pair of snapshot names in a separate profile.
+    $sourceHome = $fakeHome
+    $fakeHome = Join-Path $temp 'legacy version names'
+    $snapshot = Join-Path $fakeHome 'archive/personal-kit'
+    $migrate = 'migrate-v120-snapshots'
+    [void][IO.Directory]::CreateDirectory($snapshot)
+    foreach ($pair in @(@('v1.2.0-rc3','v1.2.0'), @('v1.2.0','output-budget'))) {
+        $from,$to = $pair
+        Copy-Item -LiteralPath "$sourceHome/archive/personal-kit/$from" -Destination "$snapshot/$to" -Recurse
+        $receipt = "$snapshot/$to/SHA256.json"
+        $record = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json -AsHashtable
+        $record.Version = $to
+        Set-SyncFixture $receipt ($record | ConvertTo-Json -Depth 3)
+    }
+    Copy-Item -LiteralPath "$snapshot/output-budget/skills" -Destination "$fakeHome/skills" -Recurse
+    Invoke-SyncTest $switch $budget -ExpectFailure
+    Invoke-SyncTest $migrate @('-DryRun')
+    Assert-SyncTest (!(Test-Path -LiteralPath "$fakeHome/backups")) 'Migration preview made a backup.'
+    Set-SyncFixture "$snapshot/output-budget/$formal" 'tampered'
+    Invoke-SyncTest $migrate @('-Apply') -ExpectFailure
+    Assert-SyncTest (!(Test-Path -LiteralPath "$snapshot/v1.2.0-rc3")) 'Partial migration on corrupt receipt.'
+    Set-SyncFixture "$snapshot/output-budget/$formal" 'formal verification'
+    Set-SyncFixture "$snapshot/v1.2.0-rc3/conflict" 'keep'
+    Invoke-SyncTest $migrate @('-Apply') -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$snapshot/v1.2.0-rc3/conflict") -ceq 'keep') 'Migration overwrote a destination.'
+    Remove-Item -LiteralPath "$snapshot/v1.2.0-rc3/conflict"
+    [IO.Directory]::Delete("$snapshot/v1.2.0-rc3")
+    Invoke-SyncTest $migrate @('-Apply')
+    Invoke-SyncTest $migrate @('-Apply')
+    $copies = @(Get-ChildItem -LiteralPath "$fakeHome/backups/personal-kit" -Directory)
+    Assert-SyncTest ($copies.Count -eq 1 -and [IO.File]::Exists("$($copies[0].FullName)/output-budget/$formal") -and
+        [IO.File]::Exists("$($copies[0].FullName)/v1.2.0/$orchestrator") -and
+        !(Test-Path -LiteralPath "$snapshot/output-budget")) 'Migration failed to preserve originals.'
+    Invoke-SyncTest $switch $upgrade
+    Assert-SyncTest (![IO.File]::Exists("$fakeHome/$formal")) 'Candidate includes Lean.'
+    Invoke-SyncTest $switch $budget
+    Invoke-SyncTest $switch @('-Version','output-budget','-DryRun')
+    Assert-SyncTest ([IO.File]::Exists("$fakeHome/$formal") -and
+        [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'long output budgets') 'Stable snapshot not restored.'
     Write-Output 'Sync integration tests passed.'
 } finally {
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }

@@ -4,19 +4,37 @@
 
 | Git 标签或历史节点 | 本机切换参数 | 内容 |
 | --- | --- | --- |
-| `v1.2.0` 正式版 | `-Version output-budget` | 27 个技能，含分任务输出预算和流式接收 |
+| `v1.2.0` 正式版 | `-Version v1.2.0` | 27 个技能，含分任务输出预算和流式接收 |
 | 理论验证更新 | `-Version formalecon` | 27 个技能，含 L2 和可选 Lean 验证，沿用旧输出预算 |
-| 早期候选版 | `-Version v1.2.0` | 26 个技能，保留给旧快照回退 |
+| 本机候选快照 | `-Version v1.2.0-rc3` | 26 个技能，保留已保存的候选内容，未创建同名 Git 标签 |
 | `v1.1.0` 正式版 | `-Version v1.1.0` | 25 个技能 |
+
+## 迁移旧快照名
+
+以下命令使用 `main` 中的 PowerShell 7 脚本。发布时的 Git 标签 `v1.2.0` 保留旧版脚本，切换本机快照时请使用更新后的脚本。
+
+仅在已有旧快照的设备上运行一次。脚本将原来的 26 技能快照 `v1.2.0` 改为 `v1.2.0-rc3`，把 `output-budget` 改为 `v1.2.0`。它保留各设备实际保存的文件，并核对哈希。候选快照可能包含 RC3 测试之后的更新。原件保存在 `backups/personal-kit/v120-names-<批次>/`。迁移不会切换当前安装或更改模型偏好。若只有候选版，迁移不会凭空生成正式版。
+
+```powershell
+.\scripts\migrate-v120-snapshots.ps1 -DryRun
+.\scripts\migrate-v120-snapshots.ps1 -Apply
+```
+
+预览显示零项时无需执行第二行。旧备份说明中的 `-Version output-budget` 仍可用于切换到正式版。需要试用候选版时，先核对预览，再应用。
+
+```powershell
+.\scripts\switch-skill-version.ps1 -Version v1.2.0-rc3 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.0-rc3 -Apply
+```
 
 ## 分任务输出预算
 
-协作技能支持[按角色分配用量、长任务和截断诊断](../skills/research-orchestrator/references/routing.md#输出预算)。要保存正式版，先核对工作树与 Git 标签 `v1.2.0` 一致。已有 `v1.1.0` 或 `formalecon` 快照且本机仍匹配时，在仓库根目录用 PowerShell 7 执行下列命令。若已保存 `output-budget`，跳过第一行。预览符合预期后再应用。其他设备首次安装见 [README](../README.md#install-on-a-computer)。
+协作技能支持[按角色分配用量、长任务和截断诊断](../skills/research-orchestrator/references/routing.md#输出预算)。如已有正式版快照，跳过第一行。否则先核对受管技能与 Git 标签 `v1.2.0` 的内容一致，再从当前工作树保存。预览符合预期后再应用。其他设备首次安装见 [README](../README.md#install-on-a-computer)。
 
 ```powershell
-.\scripts\save-skill-version.ps1 -Version output-budget -Apply
-.\scripts\switch-skill-version.ps1 -Version output-budget -DryRun
-.\scripts\switch-skill-version.ps1 -Version output-budget -Apply
+.\scripts\save-skill-version.ps1 -Version v1.2.0 -Apply
+.\scripts\switch-skill-version.ps1 -Version v1.2.0 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.0 -Apply
 ```
 
 从 `formalecon` 升级后，如需回退，单独运行以下命令。从 `v1.1.0` 直接升级的用户请用[对应版本的回退命令](#回退)。切换后新开会话。
@@ -60,9 +78,9 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 ## FormalEcon
 
-以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[分任务输出预算](#分任务输出预算)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version output-budget`。
+以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[分任务输出预算](#分任务输出预算)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.2.0`。
 
-本次更新使用两个本机快照名，保留历史快照和 Git 标签。旧版 v1.2.0 快照仍有 26 个技能，可能早于模型偏好更新。`pre-formalecon` 记录升级前实际安装的 26 个技能，`formalecon` 从新版工作树保存 27 个技能。两者均不包含账户配置、模型偏好、Lean 工具链或编译缓存。模型偏好单独在本机备份，切换只影响受管技能。
+当时的候选快照（现名 `v1.2.0-rc3`）含 26 个技能，可能早于模型偏好更新。`pre-formalecon` 记录升级前实际安装的 26 个技能，`formalecon` 从当时的工作树保存 27 个技能。两者均不包含账户配置、模型偏好、Lean 工具链或编译缓存。模型偏好单独在本机备份，切换只影响受管技能。
 
 用 PowerShell 7 在含新版脚本的仓库根目录执行。非标准主目录需给各命令传入相同的 `-CodexHome`。只创建缺少的快照，已存在时先核对来源，脚本不会覆盖。已有完整的 26 个技能时先确认安装内容，若有本地改动须单独备份和审阅。全新空目录跳过保存旧版的两条命令。
 
@@ -104,4 +122,4 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.1.0 v1.2.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
 
-新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 `output-budget` 快照，再切换到 `output-budget`。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。
+新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 `v1.2.0` 快照，再切换到 `v1.2.0`。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。

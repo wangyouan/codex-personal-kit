@@ -22,9 +22,9 @@ Codex 根据材料授权和任务角色分工，最后对照原始证据验收�
 
 ## 升级与回退
 
-**Git 标签为 `v1.2.0`，本机正式版快照名为 `output-budget`。** 切换脚本里的 `-Version v1.2.0` 仍指向早期 26 个技能的候选快照。已安装并核对过 `output-budget` 的设备无需重复安装。
+**使用更新后的 `main` 脚本时，正式版为 `v1.2.0`，本机候选版为 `v1.2.0-rc3`。** 发布时的脚本使用旧名称。已有 `output-budget` 或旧版 26 技能快照的设备请先[迁移快照名](releases.md#迁移旧快照名)，无需重新安装技能。
 
-首次安装请按 [README](https://github.com/wangyouan/codex-personal-kit/blob/v1.2.0/README.md#install-on-a-computer) 操作。已有安装请先核对本机改动和旧版快照，再按[升级与回退指南](https://github.com/wangyouan/codex-personal-kit/blob/v1.2.0/docs/releases.md)预览差异。快照仅覆盖受管技能，不含账户凭据、模型偏好、模型文件或外部工具链。
+首次安装请按 [README](../README.md#install-on-a-computer) 操作。已有安装请先核对本机改动和旧版快照，再按[升级与回退指南](releases.md)预览差异。快照仅覆盖受管技能，不含账户凭据、模型偏好、模型文件或外部工具链。
 
 ## 发布验证
 

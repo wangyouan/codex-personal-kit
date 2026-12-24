@@ -1,6 +1,17 @@
 #Requires -Version 7.0
 . (Join-Path $PSScriptRoot 'sync.ps1')
 
+function Assert-KitSnapshotLayout([string]$Archive) {
+    $release = Join-Path $Archive 'v1.2.0'
+    $old = Join-Path $Archive 'output-budget'
+    Assert-PersonalKitPath $old
+    Assert-PersonalKitPath $release
+    if ((Test-Path -LiteralPath $old) -or
+        ((Test-Path -LiteralPath $release) -and !(Test-Path -LiteralPath "$release/skills/formal-econ-lean"))) {
+        throw 'Legacy snapshot names. Run scripts/migrate-v120-snapshots.ps1 for this Codex home before saving or switching.'
+    }
+}
+
 function Test-KitFileMap($Actual, $Expected) {
     if ($Actual.psbase.Count -ne $Expected.psbase.Count) { return $false }
     foreach ($key in $Actual.psbase.Keys) {

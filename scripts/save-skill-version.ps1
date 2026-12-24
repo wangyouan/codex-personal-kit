@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Capture the working tree, or the installed pre-formalecon baseline. Never overwrite a snapshot.
 param(
-    [ValidateSet('v1.2.0','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
+    [ValidateSet('v1.2.0','v1.2.0-rc3','pre-formalecon','formalecon', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
@@ -14,17 +14,18 @@ $CodexHome = Resolve-PersonalKitHome $CodexHome $repoRoot
 Assert-PersonalKitPath (Join-Path $repoRoot 'skills-manifest.toml')
 $vendor = @(Select-PersonalKitSkill $repoRoot | Where-Object mode -eq 'vendor')
 $hasLean = 'formal-econ-lean' -cin $vendor.install_name
-if (!$Version) { $Version = if ($hasLean) { 'output-budget' } else { 'v1.2.0' } }
+if (!$Version) { $Version = if ($hasLean) { 'v1.2.0' } else { 'v1.2.0-rc3' } }
 if ($Version -eq 'pre-formalecon') {
     # Capture the actual installation, including local routing code revisions.
     $vendor = @($vendor | Where-Object install_name -ne 'formal-econ-lean')
     if ((Get-PersonalKitFiles -Path "$CodexHome/skills/formal-econ-lean").Count) {
         throw 'The Lean skill is already installed. Cannot capture a pre-upgrade baseline.'
     }
-} elseif ($hasLean -ne ($Version -in 'formalecon','output-budget')) {
+} elseif ($hasLean -ne ($Version -in 'formalecon','v1.2.0')) {
     throw 'Snapshot name does not match the skill set in this checkout.'
 }
 $archive = Join-Path $CodexHome 'archive/personal-kit'
+Assert-KitSnapshotLayout $archive
 $destination = Join-Path $archive $Version
 Assert-PersonalKitPath $destination
 if (Test-Path -LiteralPath $destination) { throw "Snapshot already exists: $destination" }

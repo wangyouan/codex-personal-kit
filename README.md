@@ -8,7 +8,7 @@ The `main` branch includes [grant tools and editable diagrams](skills/econ-fin-g
 
 [Theory work](skills/theoretical-economics-orchestrator/SKILL.md) defaults to L2. It connects economic assumptions and counterexamples to testable predictions. [Lean verification](skills/formal-econ-lean/SKILL.md) is optional.
 
-For local snapshot switching, use `output-budget` for the v1.2.0 release. The older snapshot named `v1.2.0` contains a 26-skill release candidate. See the [upgrade instructions](docs/releases.md#分任务输出预算) before switching.
+On `main`, local snapshot names match the release names. Use `v1.2.0` for the official release and `v1.2.0-rc3` for the earlier candidate. If you saved snapshots with the original v1.2.0 scripts, [migrate the old names](docs/releases.md#迁移旧快照名) before switching.
 
 ### Verify the theory examples
 
