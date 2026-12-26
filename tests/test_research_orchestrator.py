@@ -58,6 +58,160 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(code, 0 if ok else 1, output.getvalue())
         return json.loads(output.getvalue())
 
+    def routine(self, *providers):
+        path = self.preferences.with_name("research-orchestrator.routine.json")
+        path.write_text(json.dumps({"providers": providers}), encoding="utf-8")
+        return path
+
+    def test_routine_needs_local_consent_and_preserves_role_order(self):
+        self.preferences.write_text(json.dumps({
+            "public": {"writing": ["xmu-glm", "codebuddy", "codebuddy-kimi"]},
+            "disabled": ["codebuddy"],
+        }), encoding="utf-8")
+        args = ["--scope", "routine", "--role", "writing"]
+        self.assertEqual([r["provider"] for r in self.invoke(*args)["routes"]], ["ollama"])
+        self.routine()
+        self.assertEqual([r["provider"] for r in self.invoke(*args)["routes"]], ["ollama"])
+        self.routine("codebuddy-kimi", "codebuddy", "xmu-glm")
+        self.assertEqual([r["provider"] for r in self.invoke(*args)["routes"]], ["xmu-glm", "codebuddy-kimi"])
+        for provider, status in (("codebuddy", "provider_disabled"), ("agy-helium", "scope_denied"),
+                                 ("xmu-glm,deepseek-pro", "scope_denied")):
+            self.assertEqual(self.invoke(*args, "--providers", provider, "--apply", ok=False)["status"], status)
+        self.assertEqual(self.invoke(*args, "--apply", ok=False)["status"], "output_required")
+        for mode in ([], ["--scope", "local"], ["--scope", "campus"]):
+            self.assertEqual(self.invoke(*mode, "--providers", "xmu-glm", "--apply", ok=False)["status"],
+                             "scope_denied")
+        self.routine("agy-neon")
+        self.assertEqual(self.invoke(*args, "--apply", ok=False)["status"], "no_route")
+        self.brief.assert_not_called()
+        self.http.assert_not_called()
+        self.run.assert_not_called()
+        self.catalog.assert_not_called()
+
+    def test_bad_routine_file_never_grants_access_or_breaks_local_routes(self):
+        path = self.routine()
+        for bad in ('{', '[]', '{}', '{"providers":"codebuddy"}', '{"providers":[[]]}',
+                    '{"providers":["unknown"]}', '{"providers":["xmu-m4","xmu-m4"]}',
+                    '{"providers":["deepseek-pro"]}', '{"providers":["claude-deepseek"]}',
+                    '{"providers":["xmu-m4"],"extra":true}'):
+            path.write_text(bad, encoding="utf-8")
+            self.assertEqual(self.invoke("--scope", "routine", "--apply", ok=False)["status"],
+                             "invalid_preferences")
+            self.assertEqual(self.invoke()["routes"][0]["provider"], "ollama")
+        self.brief.assert_not_called()
+        self.http.assert_not_called()
+        self.run.assert_not_called()
+
+    def test_routine_fallback_uses_only_consented_providers_and_saves_privately(self):
+        self.routine("xmu-glm", "codebuddy-kimi")
+        self.brief.return_value = "虚构的未发表基金草稿节选"
+        self.http.side_effect = RuntimeError("quota")
+        self.run.return_value = 0, json.dumps({"type": "result", "is_error": False, "result": "private answer",
+                                               "modelUsage": {"kimi-k3.1-pro": {}}})
+        out = self.preferences.parent / "answer.txt"
+        result = self.invoke("--scope", "routine", "--role", "writing", "--output", str(out), "--apply")
+        self.assertEqual([r["provider"] for r in result["routes"]], ["xmu-glm", "codebuddy-kimi"])
+        self.assertIn(self.brief.return_value, self.http.call_args.args[2])
+        self.assertNotIn("private answer", str(result))
+        self.assertNotIn(self.brief.return_value, str(result))
+        self.assertEqual(out.read_text(encoding="utf-8"), "private answer")
+        self.run.assert_called_once()
+        self.catalog.assert_not_called()
+
+    def test_one_routine_success_never_dispatches_a_second_review(self):
+        self.routine("xmu-m4", "xmu-glm", "codebuddy")
+        out = self.preferences.parent / "check.txt"
+        result = self.invoke("--scope", "routine", "--role", "check", "--output", str(out), "--apply")
+        self.assertEqual(result["provider"], "xmu-m4")
+        self.assertEqual(len(result["routes"]), 1)
+        self.http.assert_called_once()
+        self.run.assert_not_called()
+        self.catalog.assert_not_called()
+
+    def test_independent_review_excludes_aliases_even_from_fallback(self):
+        for previous, equivalent in (("xmu-m4", "codebuddy"), ("codebuddy", "xmu-m4"),
+                                     ("xmu-glm", "codebuddy-glm"), ("codebuddy-glm", "xmu-glm"),
+                                     ("agy-helium", "agy-helium-xhigh"), ("agy-helium-low", "agy-helium-high"),
+                                     ("agy-neon", "agy-gemini"), ("deepseek-pro", "claude-deepseek")):
+            args = ["--scope", "approved", "--role", "review", "--independent-of", previous, "--providers"]
+            routes = self.invoke(*args, f"codebuddy-kimi,{equivalent}")["routes"]
+            self.assertEqual([r["provider"] for r in routes], ["codebuddy-kimi"])
+            self.assertEqual(self.invoke(*args, equivalent, "--apply", ok=False)["status"], "no_route")
+        self.routine("codebuddy", "codebuddy-kimi", "codebuddy-glm", "agy-neon")
+        routes = self.invoke("--scope", "routine", "--role", "review",
+                             "--independent-of", "xmu-glm,codebuddy-kimi,xmu-m4")["routes"]
+        self.assertEqual([r["provider"] for r in routes], ["agy-neon"])
+        self.brief.assert_not_called()
+        self.run.assert_not_called()
+        self.http.assert_not_called()
+
+    def test_two_reviews_use_actual_success_after_fallback_without_sharing_answers(self):
+        self.routine("xmu-glm", "codebuddy-glm", "codebuddy", "codebuddy-kimi", "agy-neon")
+        self.preferences.write_text(json.dumps({"public": {"review": [
+            "codebuddy-kimi", "codebuddy", "codebuddy-glm", "agy-neon"]}}), encoding="utf-8")
+        self.run.side_effect = [
+            RuntimeError("rate_limited"),
+            (0, json.dumps({"type": "result", "is_error": False, "result": "first private critique",
+                            "modelUsage": {"minimax-m4": {}}})),
+            (0, json.dumps({"type": "result", "is_error": False, "result": "second critique",
+                            "modelUsage": {"kimi-k3.1-pro": {}}})),
+        ]
+        args = ["--scope", "routine", "--role", "review", "--apply"]
+        first = self.invoke(*args, "--independent-of", "xmu-glm", "--output", str(self.preferences.parent / "one"))
+        self.assertEqual(first["provider"], "codebuddy")
+        prior = "xmu-glm," + first["provider"]
+        second = self.invoke(*args, "--independent-of", prior, "--output", str(self.preferences.parent / "two"))
+        self.assertEqual(second["provider"], "codebuddy-kimi")
+        self.assertEqual(self.run.call_count, 3)
+        self.assertEqual(self.run.call_args_list[1].args[2], self.run.call_args_list[2].args[2])
+        self.assertNotIn("first private critique", self.run.call_args.args[2])
+        self.http.assert_not_called()
+
+    def test_review_filter_never_widens_scope_or_changes_a_writing_task(self):
+        for args, status in (
+            (["--role", "review", "--independent-of", "ollama"], "no_route"),
+            (["--scope", "campus", "--role", "review", "--independent-of", "ollama"], "no_route"),
+            (["--scope", "local", "--role", "review", "--providers", "xmu-m4,ollama",
+              "--independent-of", "codebuddy"], "scope_denied"),
+            (["--scope", "public", "--role", "review", "--independent-of", "unknown"], "invalid_request"),
+            (["--scope", "public", "--role", "writing", "--independent-of", "codebuddy"], "invalid_request"),
+        ):
+            self.assertEqual(self.invoke(*args, "--apply", ok=False)["status"], status)
+        self.brief.assert_not_called()
+        self.run.assert_not_called()
+        self.http.assert_not_called()
+
+    def test_obvious_credentials_stop_before_routing_including_table_headers(self):
+        self.routine("xmu-m4")
+        out = self.preferences.parent / "answer.csv"
+        for scope in ("routine", "public", "local"):
+            for secret in ("Authorization: Bearer synthetic-test", 'api_key = "example-value"',
+                           "-----BEGIN " + "PRIVATE KEY-----", "密码：synthetic-test", "令牌=demo123",
+                           "sk-" + "x" * 30, '{"Authorization": "Basic example"}', "API key: demo123",
+                           '{"password":"demo"}', "这里api_key=abcdef", "头部Authorization: Bearer test",
+                           "这里sk-" + "x" * 24):
+                self.brief.return_value = "虚构材料\n" + secret
+                result = self.invoke("--scope", scope, "--output", str(out), "--apply", ok=False)
+                self.assertEqual(result, {"status": "credential_detected"})
+        self.brief.return_value = BRIEF
+        table = self.preferences.parent / "input.csv"
+        table.write_text("access_token=example-value,amount\nx,0\n", encoding="utf-8")
+        result = self.invoke("--scope", "routine", "--table", str(table), "--output", str(out), "--apply", ok=False)
+        self.assertEqual(result, {"status": "credential_detected"})
+        self.assertFalse(out.exists())
+        self.run.assert_not_called()
+        self.http.assert_not_called()
+
+    def test_references_to_credentials_are_not_the_credentials(self):
+        self.routine("xmu-m4")
+        for i, text in enumerate(('api_key = os.environ["EXAMPLE"]', "api_key = os.getenv('EXAMPLE')",
+                                  "password = process.env.EXAMPLE", "password=$env:EXAMPLE",
+                                  "重置密码：请使用学院网站的重置链接。", "notpassword=abcd1234")):
+            self.brief.return_value = text
+            out = self.preferences.parent / f"{i}.txt"
+            self.assertEqual(self.invoke("--scope", "routine", "--output", str(out),
+                                         "--apply")["provider"], "xmu-m4")
+
     def test_local_order_and_disabled_channels_do_not_expand_permissions(self):
         self.preferences.write_text(json.dumps({
             "disabled": ["agy-claude", "claude-deepseek"],

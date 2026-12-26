@@ -16,7 +16,7 @@
 
 **选择边界。** 默认把过去交给 Sol 或 Flash 的、能用一份独立简报说清的执行工作转给 Helium。单条需要仔细判断的分类可选 High，纯粹重复的批量任务保留 Flash。在同一份已获准的任务中，不因答案含糊就自动从 Low 逐档重发。另有复核需求时换不同模型，并提供独立证据。四个 Helium 档位属于同一个模型。
 
-`delegate.py` 的 AGY 入口是单轮文本模式。它不会自动访问项目或运行回归。本次 Sol 仅作对照，日常主备名单不包含 Sol。切换外部渠道前核对材料的允许范围。校内权限不含 Google 外发权限，未公开文稿和受限数据默认留在本机。个人 DeepSeek Pro 只有点名后才使用。模型切换规则以[调用指南](../skills/research-orchestrator/references/routing.md)为准。
+`delegate.py` 的 AGY 入口是单轮文本模式。它不会自动访问项目或运行回归。本次 Sol 仅作对照，日常主备名单不包含 Sol。普通研究草稿可在本机授权范围内分工。仅限校内的材料不能交给 Google，高度敏感材料不外发。个人 DeepSeek Pro 只有点名后才使用。模型切换规则以[调用指南](../skills/research-orchestrator/references/routing.md)为准。
 
 ## 依据及其限制
 

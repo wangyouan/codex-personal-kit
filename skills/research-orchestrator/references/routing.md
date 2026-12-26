@@ -2,9 +2,12 @@
 
 ## 资料权限
 
-- `local` 是默认范围，只走本机 Ollama。仅限校内和本机用 `campus`。该范围基础执行依次选校内 `xmu` 和本机千问，审核等非基础任务只走本机。校内地址不保证其余模型都部署在校内。材料禁止离开校内时不可改走外部服务。
+- 普通工作直接用 `routine`。本人未发表的文稿、标书和一般往来可按本机授权分工。只发完成任务所需的简报。模型调用不会把文稿公开发布，但会把简报传给选定的服务，服务商可能留存内容。
+- 先检查将要交给模型的实际内容，包括列名、文件路径和上下文。学生约见可用“学生甲、周三下午”等代称拟稿，本机再补姓名和地址。成绩明细、可关联身份的评价和学校账号留在本机。对受限微观数据，可给出获准的字段说明、合成样例或汇总量，在本机运行代码。保密审稿或另有禁传约定时遵照原要求。
+- `local` 只走本机 Ollama，手工调用省略 `--scope` 时也只走本机。不得向任何模型粘贴凭据。脚本对明显的密钥赋值、认证头和私钥标记返回 `credential_detected`，不自动判断个人身份、授权范围和保密义务。
+- 仅限校内和本机用 `campus`。基础执行依次选校内 `xmu` 和本机千问，审核等非基础任务只走本机。校园 API 地址不保证其余模型都部署在校内。
 - `public` 用于允许公开传输的任务，按本机偏好或默认顺序直接尝试。仅有指定服务许可时用 `approved` 并明确提供 `--providers`。名单是严格有序的白名单，不追加默认备用。只获 Google 许可时可列 `agy-helium`，如需多个档位逐个列出。
-- `--role` 默认是 `execute`。显式选择渠道时也要指定正确角色，避免把审核当执行。原来的代码检查改用 `code-review`。本地及限校内任务须指定 `--output` 新文件，其他受限答复也应使用该选项。每次仅处理一份简报，默认不向外部模型开放项目或工具。
+- `--role` 默认是 `execute`。显式选择渠道时也要指定正确角色，代码审阅用 `code-review`。`routine`、`local`、`campus` 须指定 `--output` 新文件，其他受限答复也应使用该选项。每次仅处理一份简报，不向外部模型开放项目或工具。
 
 ## 本机偏好
 
@@ -20,11 +23,19 @@
 }
 ```
 
-`public` 仅对公开任务的自动派发生效。每个角色可重排或缩短下表的候选名单，未列出的角色沿用默认顺序。`disabled` 适用于所有范围、备用和诊断。显式名单命中停用项会整次拒绝，返回 `provider_disabled`。配置无效时返回 `invalid_preferences`，自动名单为空时返回 `no_route`。先修复配置或由 Codex 在原权限内处理。不要为绕过限制改用其他入口。
+`public` 记录角色顺序，每个角色可重排或缩短下表的候选名单，未列出的角色沿用默认顺序。`disabled` 适用于所有范围、备用和诊断。显式名单命中停用项会整次拒绝，返回 `provider_disabled`。配置无效时返回 `invalid_preferences`，自动名单为空时返回 `no_route`。
 
-改动后用 `delegate.py --scope public --role execute` 等命令预览受影响角色，不加 `--check` 或 `--apply`。预览不查询额度。常规任务照常直接执行。
+`routine` 在同一目录另读 `research-orchestrator.routine.json`。只有用户指定可用于普通材料的渠道才写入，以下仅为格式示例。
 
-## 公开简报的默认主备顺序
+```json
+{"providers": ["xmu-m4", "xmu-glm", "codebuddy-kimi", "codebuddy", "agy-neon", "agy-helium"]}
+```
+
+自动派发按角色顺序过滤，首选与备用都受名单约束。显式 `--providers` 也不能越界。个人 DeepSeek Pro 不可加入。文件缺失或名单为空时只用本机千问。本机千问仍受 `disabled` 约束。若用户限制本次材料只能给某个服务，用 `approved` 严格列出获准渠道。名单不随技能同步，切换旧版本不影响原偏好文件。
+
+改动后用 `delegate.py --scope routine --role execute` 等命令预览受影响角色，不加 `--check` 或 `--apply`。预览不查询额度。常规任务照常直接执行。
+
+## 角色默认主备顺序
 
 先按工作内容分档。已知列和规则的去重、分组、排序走 `organize`。需要判断口径、构造跨期权重或处理多表关系时再用 `data`。改写程序走 `code`，评价现有程序走 `code-review`，算式复核走 `check`。对于前后相继的编写和审核，给审核者原始规格和候选产物，不附执行者的自我评价。
 
@@ -46,7 +57,22 @@
 | `email` 只拟稿 | CodeBuddy GLM-5.4 → Helium High → 厦大 GLM-5.4 |
 | `english` 英文 | Kimi → Neon High |
 
-Flash 只允许用于 `execute`、`organize`、`extract`、`bulk` 四类基础任务。审核、复算、写作、数据分析和代码任务无论自动还是显式主备，均在读取材料前排除 Flash。私密内容无法派给强模型时由 Codex 本地处理。
+Flash 只允许用于 `execute`、`organize`、`extract`、`bulk` 四类基础任务。审核、复算、写作、数据分析和代码任务无论自动还是显式主备，均在读取材料前排除 Flash。
+
+## 交叉审核
+
+常规任务无需双审。需要复核时，用 `review`、`code-review`、`theory` 或 `check` 检查原始证据与候选成果。若有外部执行者，将其返回的实际 `provider` 传给 `--independent-of`，不要照抄预定首选。脚本也会排除同一模型的其他入口和推理档位，例如厦大 M4 与 CodeBuddy M4、两处 GLM-5.4、Helium 各档。
+
+需要两份独立意见时，下面的例子假定原稿由厦大 GLM-5.4 起草。给两位审核者相同的原始简报，各自作答。第一轮未成功时先处理失败原因，避免重复发送。
+
+```powershell
+$first = & $python -B -X utf8 $worker --scope routine --role review --independent-of xmu-glm --input evidence.txt --output review1.txt --apply | ConvertFrom-Json
+if ($first.status -eq 'success') {
+    & $python -B -X utf8 $worker --scope routine --role review --independent-of "xmu-glm,$($first.provider)" --input evidence.txt --output review2.txt --apply
+}
+```
+
+备用切换不会多产一份审阅。若无不同模型可用，报告 `no_route`，保留已完成的核查，说明缺口。对照原文、代码与计算裁决分歧，不能按票数决定。
 
 ## 调用
 

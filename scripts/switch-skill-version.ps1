@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Only switch complete installations between verified local snapshots.
 param(
-    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0-rc3','v1.2.0','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
+    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0-rc3','v1.2.0','v1.2.1-rc1','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
@@ -26,6 +26,7 @@ $releases = [ordered]@{
     'pre-formalecon' = $candidate
     'formalecon' = $managed
     'v1.2.0' = $managed
+    'v1.2.1-rc1' = $managed
 }
 
 Assert-KitSnapshotLayout (Join-Path $CodexHome 'archive/personal-kit')
@@ -48,7 +49,7 @@ foreach ($name in ($managed + $legacy)) {
     foreach ($key in $files.psbase.Keys) { $current["$name/$key"] = $files[$key] }
 }
 $matchesRelease = @($snapshots.Keys | Where-Object { Test-KitFileMap $current $snapshots[$_].Files })
-if (!$current.psbase.Count -and $Version -in 'v1.2.0-rc3','formalecon','v1.2.0') {
+if (!$current.psbase.Count -and $Version -in 'v1.2.0-rc3','formalecon','v1.2.0','v1.2.1-rc1') {
     $matchesRelease = @('empty')
 } elseif (!$matchesRelease.Count) {
     throw "Local edits, mixed installation or missing source snapshot in $CodexHome. No changes made."

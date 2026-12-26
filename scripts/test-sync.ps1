@@ -333,12 +333,23 @@ source_path = "skills/get-review-theme"
     Set-SyncFixture "$repo/$orchestrator" 'long output budgets'
     $budget = @('-Version','v1.2.0','-Apply')
     Invoke-SyncTest $save $upgrade -ExpectFailure
-    Invoke-SyncTest $save @('-Apply')
+    Invoke-SyncTest $save $budget
     Invoke-SyncTest $switch $budget
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'long output budgets') 'Budget switch failed.'
     Invoke-SyncTest $switch $post
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'later revision' -and
         [IO.File]::ReadAllText("$fakeHome/research-orchestrator.json") -ceq '{}') 'Budget rollback changed preferences or previous snapshot.'
+    $routine = @('-Version','v1.2.1-rc1','-Apply')
+    $policy = "$fakeHome/research-orchestrator.routine.json"
+    Set-SyncFixture $policy '{"providers":["xmu-m4"]}'
+    Set-SyncFixture "$repo/$orchestrator" 'independent review'
+    Invoke-SyncTest $save @('-Apply')
+    Invoke-SyncTest $switch $routine
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'independent review' -and
+        ![IO.File]::Exists("$fakeHome/archive/personal-kit/v1.2.1-rc1/research-orchestrator.routine.json")) 'Routine snapshot mismatch.'
+    Invoke-SyncTest $switch $budget
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'long output budgets' -and
+        [IO.File]::ReadAllText($policy) -ceq '{"providers":["xmu-m4"]}') 'Rollback changed policy or stable snapshot.'
     # Recreate the old pair of snapshot names in a separate profile.
     $sourceHome = $fakeHome
     $fakeHome = Join-Path $temp 'legacy version names'

@@ -4,10 +4,23 @@
 
 | Git 标签或历史节点 | 本机切换参数 | 内容 |
 | --- | --- | --- |
+| `main` 试用版（未发布） | `-Version v1.2.1-rc1` | 普通材料按本机授权分工，交叉审核排除同一模型 |
 | `v1.2.0` 正式版 | `-Version v1.2.0` | 27 个技能，含分任务输出预算和流式接收 |
 | 理论验证更新 | `-Version formalecon` | 27 个技能，含 L2 和可选 Lean 验证，沿用旧输出预算 |
 | 本机候选快照 | `-Version v1.2.0-rc3` | 26 个技能，保留已保存的候选内容，未创建同名 Git 标签 |
 | `v1.1.0` 正式版 | `-Version v1.1.0` | 25 个技能 |
+
+## 普通材料分工与交叉审核
+
+当前 `main` 的默认保存名为 `v1.2.1-rc1`。已有旧快照名时先按[迁移步骤](#迁移旧快照名)处理。在仓库根目录用 PowerShell 7 执行下列命令，已保存试用版时跳过第一行。核对预览再应用。
+
+```powershell
+.\scripts\save-skill-version.ps1 -Version v1.2.1-rc1 -Apply
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc1 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc1 -Apply
+```
+
+[普通任务授权名单](../skills/research-orchestrator/references/routing.md#本机偏好)只保存在设备上，未配置时普通任务只走本机。切回已有的 `v1.2.0` 正式快照时，旧脚本忽略这份名单。两份本机配置都不会随快照切换。切换后新开会话。
 
 ## 迁移旧快照名
 
@@ -29,10 +42,9 @@
 
 ## 分任务输出预算
 
-协作技能支持[按角色分配用量、长任务和截断诊断](../skills/research-orchestrator/references/routing.md#输出预算)。如已有正式版快照，跳过第一行。否则先核对受管技能与 Git 标签 `v1.2.0` 的内容一致，再从当前工作树保存。预览符合预期后再应用。其他设备首次安装见 [README](../README.md#install-on-a-computer)。
+协作技能支持[按角色分配用量、长任务和截断诊断](../skills/research-orchestrator/references/routing.md#输出预算)。以下示例用于恢复已有的正式版快照。没有旧快照时，应从 Git 标签 `v1.2.0` 的受管技能保存正式版，避免把当前试用版误存为正式版。其他设备首次安装见 [README](../README.md#install-on-a-computer)。
 
 ```powershell
-.\scripts\save-skill-version.ps1 -Version v1.2.0 -Apply
 .\scripts\switch-skill-version.ps1 -Version v1.2.0 -DryRun
 .\scripts\switch-skill-version.ps1 -Version v1.2.0 -Apply
 ```
@@ -122,4 +134,4 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.1.0 v1.2.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
 
-新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存 `v1.2.0` 快照，再切换到 `v1.2.0`。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。
+新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存当前工作树对应的快照，再切换到该快照。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。

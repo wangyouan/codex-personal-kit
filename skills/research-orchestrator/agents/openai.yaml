@@ -1,4 +1,4 @@
 interface:
   display_name: "研究协作与独立复核"
-  short_description: "由 Codex 统筹，按资料权限和本机偏好分工，独立复核原始证据"
-  default_prompt: "用 $research-orchestrator 按资料权限和本机优先级分工，由强模型独立复核，最后对照原始证据验收。"
+  short_description: "按本机偏好分配研究与写作任务，保护敏感材料并用不同模型交叉审核"
+  default_prompt: "用 $research-orchestrator 按本机授权和角色分工，需要复核时另选模型，最后对照原始证据验收。"
