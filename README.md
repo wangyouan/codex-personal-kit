@@ -10,7 +10,7 @@ The `main` branch includes [grant tools and editable diagrams](skills/econ-fin-g
 
 On `main`, local snapshot names match the release names. Use `v1.2.0` for the official release and `v1.2.0-rc3` for the earlier candidate. If you saved snapshots with the original v1.2.0 scripts, [migrate the old names](docs/releases.md#迁移旧快照名) before switching.
 
-The [v1.2.1-rc1 trial](docs/releases.md#普通材料分工与交叉审核) adds `routine` for ordinary work, including the author's own unpublished research. Only services on the [local allowlist](skills/research-orchestrator/references/routing.md#本机偏好) can receive those briefs. Highly sensitive data stays local. Independent checks can exclude the same model across providers.
+The [v1.2.1-rc2 trial](docs/releases.md#普通材料分工与交叉审核) adds `routine` for ordinary work, including the author's own unpublished research. Only services on the [local allowlist](skills/research-orchestrator/references/routing.md#本机偏好) can receive those briefs. Highly sensitive data stays local. Pass the actual prior provider IDs to `--independent-of` to exclude both their platforms and their model families, including fallback routes.
 
 ### Verify the theory examples
 

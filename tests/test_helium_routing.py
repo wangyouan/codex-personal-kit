@@ -32,6 +32,12 @@ class HeliumRouting(unittest.TestCase):
     def setUp(self):
         tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(patch.object(delegate, "PREFERENCES", Path(tmp) / "preferences.json"))
+        # Exercise an existing Helium-first machine independently of portable defaults.
+        delegate.PREFERENCES.write_text(json.dumps({"public": {
+            "execute": ["agy-helium", "xmu-m4", "codebuddy"],
+            "extract": ["agy-helium-low", "agy-helium-medium", "xmu-glm"],
+            "organize": ["agy-helium-medium", "agy-helium", "xmu-glm"],
+        }}), encoding="utf-8")
         self.enterContext(patch.dict(os.environ, {}, clear=True))
         self.enterContext(patch.object(delegate, "_brief", return_value="Extract A, B and C."))
         self.run = self.enterContext(patch.object(cli_workers, "_run"))

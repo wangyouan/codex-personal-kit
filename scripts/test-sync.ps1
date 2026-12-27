@@ -343,15 +343,49 @@ source_path = "skills/get-review-theme"
     $policy = "$fakeHome/research-orchestrator.routine.json"
     Set-SyncFixture $policy '{"providers":["xmu-m4"]}'
     Set-SyncFixture "$repo/$orchestrator" 'independent review'
-    Invoke-SyncTest $save @('-Apply')
+    Invoke-SyncTest $save $routine
     Invoke-SyncTest $switch $routine
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'independent review' -and
         ![IO.File]::Exists("$fakeHome/archive/personal-kit/v1.2.1-rc1/research-orchestrator.routine.json")) 'Routine snapshot mismatch.'
     Invoke-SyncTest $switch $budget
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'long output budgets' -and
         [IO.File]::ReadAllText($policy) -ceq '{"providers":["xmu-m4"]}') 'Rollback changed policy or stable snapshot.'
-    # Recreate the old pair of snapshot names in a separate profile.
+
+    # The new default saves RC2 beside RC1. Neither version owns machine-local authorization or preferences.
+    $flash = @('-Version','v1.2.1-rc2','-Apply')
+    $preferences = "$fakeHome/research-orchestrator.json"
+    $localOrder = '{"public":{"bulk":["xmu-kimi-flash"]}}'
+    $localPolicy = '{"providers":["xmu-m4","xmu-kimi-flash"]}'
+    Set-SyncFixture $preferences $localOrder
+    Set-SyncFixture $policy $localPolicy
+    Set-SyncFixture "$repo/$orchestrator" 'flash and cross-platform review'
+    $rc2 = "$fakeHome/archive/personal-kit/v1.2.1-rc2"
+    Invoke-SyncTest $save @('-DryRun')
+    Assert-SyncTest (!(Test-Path -LiteralPath $rc2)) 'RC2 preview wrote a snapshot.'
+    Invoke-SyncTest $save @('-Apply')
+    Assert-SyncTest ([IO.File]::ReadAllText("$rc2/$orchestrator") -ceq 'flash and cross-platform review' -and
+        ![IO.File]::Exists("$rc2/research-orchestrator.routine.json") -and
+        ![IO.File]::Exists("$rc2/research-orchestrator.json")) 'RC2 snapshot mismatch.'
+    Set-SyncFixture "$repo/$orchestrator" 'unreleased edit'
+    Invoke-SyncTest $save $routine -ExpectFailure
+    Invoke-SyncTest $save $flash -ExpectFailure
+    foreach ($tag in 'v1.2.1-rc1','v1.2.1-rc2','v1.2.1-rc1','v1.2.1-rc2') {
+        Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
+        $expected = if ($tag -eq 'v1.2.1-rc1') { 'independent review' } else { 'flash and cross-platform review' }
+        Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expected -and
+            [IO.File]::ReadAllText($preferences) -ceq $localOrder -and
+            [IO.File]::ReadAllText($policy) -ceq $localPolicy) "Incorrect content or altered local configuration for $tag."
+    }
     $sourceHome = $fakeHome
+    $fakeHome = Join-Path $temp 'fresh RC2'
+    [void][IO.Directory]::CreateDirectory("$fakeHome/archive/personal-kit")
+    Copy-Item -LiteralPath $rc2 -Destination "$fakeHome/archive/personal-kit/v1.2.1-rc2" -Recurse
+    Invoke-SyncTest $switch $flash
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'flash and cross-platform review' -and
+        ![IO.File]::Exists("$fakeHome/research-orchestrator.routine.json") -and
+        ![IO.File]::Exists("$fakeHome/research-orchestrator.json")) 'RC2 fresh install changed local authorization.'
+
+    # Recreate the old pair of snapshot names in a separate profile.
     $fakeHome = Join-Path $temp 'legacy version names'
     $snapshot = Join-Path $fakeHome 'archive/personal-kit'
     $migrate = 'migrate-v120-snapshots'

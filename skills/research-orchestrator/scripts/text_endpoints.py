@@ -19,12 +19,14 @@ XMU_MODELS = {
     "xmu-m4": "mm-m4",
     "xmu-glm": "glm-5.4",
     "xmu-deepseek": "deepseek-v4.1-flash",
+    "xmu-kimi-flash": "kimi-k3.2-flash",
 }
 _XMU_OWNERS = {
     XMU_MODEL: "GLM",
     XMU_MODELS["xmu-m4"]: "minimax",
     XMU_MODELS["xmu-glm"]: "GLM",
     XMU_MODELS["xmu-deepseek"]: "DeepSeek",
+    XMU_MODELS["xmu-kimi-flash"]: "Kimi",
 }
 _MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 # A 32K-token stream can carry hundreds of bytes of JSON metadata per token.
@@ -187,6 +189,7 @@ def _stream_result(raw, model):
     parts = []
     usage = {}
     reason = None
+    reported_model = None
     done = started = False
     for line in raw.decode("utf-8-sig").split("\n"):
         line = line.strip()
@@ -202,7 +205,7 @@ def _stream_result(raw, model):
             item = json.loads(chunk)
         except ValueError:
             raise _Failure("short_read") from None
-        if not isinstance(item, dict) or item.get("model", model) != model:
+        if not isinstance(item, dict) or ("model" in item and item["model"] != model):
             raise _Failure("invalid")
         if item.get("error"):
             # Never replay a request after generation has begun.
@@ -227,12 +230,17 @@ def _stream_result(raw, model):
                 raise _Failure("invalid")
             parts.append(text)
         reason = choice.get("finish_reason")
+        # A usage summary or empty heartbeat cannot attest to the generator.
+        if "model" in item and (text or delta.get("role") or reason is not None):
+            reported_model = item["model"]
     if not done or reason is None:
         raise _Failure("short_read")
     content = "".join(parts)
     if len(content.encode("utf-8")) > _MAX_RESPONSE_BYTES:
         raise _Failure("response_size")
-    return {"model": model, "usage": usage, "choices": [
+    if reported_model is None:
+        raise _Failure("invalid")
+    return {"model": reported_model, "usage": usage, "choices": [
         {"finish_reason": reason, "message": {"content": content}}
     ]}
 
@@ -334,8 +342,9 @@ def read_xmu_models() -> set[str]:
     raise RuntimeError(code)
 
 
-def _check_local(record, failure):
-    if record.get("model", OLLAMA_MODEL) != OLLAMA_MODEL:
+def _check_local(record, failure, *, tag=False):
+    # /api/tags can identify a local entry by name. /api/chat must attest its own model.
+    if (not tag or "model" in record) and record.get("model") != OLLAMA_MODEL:
         raise _Failure(failure)
     for metadata in (record, record.get("details") or {}):
         for key, value in metadata.items():
@@ -364,7 +373,7 @@ def request_text(provider: str, model: str, prompt: str, timeout: int, max_token
             matches = [item for item in tags["models"] if item.get("name") == model]
             if len(matches) != 1 or matches[0].get("details", {}).get("format") != "gguf":
                 raise _Failure("unavailable")
-            _check_local(matches[0], "unavailable")
+            _check_local(matches[0], "unavailable", tag=True)
             payload["think"] = False
             data = _exchange(provider, "/api/chat", deadline, payload)
             _check_local(data, "invalid")
@@ -379,13 +388,11 @@ def request_text(provider: str, model: str, prompt: str, timeout: int, max_token
             if provider == "deepseek-pro":
                 payload["max_tokens"] = min(max_tokens or 2048, 2048)
                 data = _exchange(provider, "/chat/completions", deadline, payload)
-                if data.get("model") != model:
-                    raise _Failure("invalid")
             else:
                 if max_tokens and max_tokens >= 8192:
                     payload.update(stream=True, stream_options={"include_usage": True})
                 data = _exchange(provider, "/v1/chat/completions", deadline, payload)
-            if data.get("model", model) != model or len(data["choices"]) != 1:
+            if data.get("model") != model or len(data["choices"]) != 1:
                 raise _Failure("invalid")
             choice = data["choices"][0]
             reason = choice.get("finish_reason")

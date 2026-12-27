@@ -26,6 +26,7 @@ XMU = {
     "xmu-m4": "mm-m4",
     "xmu-glm": "glm-5.4",
     "xmu-deepseek": "deepseek-v4.1-flash",
+    "xmu-kimi-flash": "kimi-k3.2-flash",
 }
 
 
@@ -143,10 +144,21 @@ class TextEndpointTests(unittest.TestCase):
             ]
             self.failure(code, "ollama", LOCAL)
 
+    def test_local_chat_must_confirm_model_independently_of_tags(self):
+        conn = self.http.return_value
+        tag = {"name": LOCAL, "details": TAG["details"]}
+        conn.getresponse.side_effect = [response({"models": [tag]}), response(CHAT)]
+        self.assertEqual(api.request_text("ollama", LOCAL, PROMPT, 30)["text"], "１２３")
+        missing = {key: value for key, value in CHAT.items() if key != "model"}
+        for body in (missing, dict(missing, name=LOCAL), dict(CHAT, model=None)):
+            with self.subTest(body=body):
+                conn.getresponse.side_effect = [response({"models": [TAG]}), response(body)]
+                self.failure("invalid", "ollama", LOCAL)
+
     def test_campus_request(self):
         conn = self.https.return_value
         conn.getresponse.return_value = response({
-            "choices": [CHOICE], "usage": {"prompt_tokens": 0, "completion_tokens": 7},
+            "model": CAMPUS, "choices": [CHOICE], "usage": {"prompt_tokens": 0, "completion_tokens": 7},
         })
         result = api.request_text("xmu", CAMPUS, PROMPT, 30)
         self.assertEqual(result, {"text": "中文回复", "input_tokens": 0, "output_tokens": 7})
@@ -166,6 +178,7 @@ class TextEndpointTests(unittest.TestCase):
         rows = [
             {"id": CAMPUS, "owned_by": "GLM"}, {"id": "mm-m4", "owned_by": "minimax"},
             {"id": "glm-5.4", "owned_by": "GLM"}, {"id": "deepseek-v4.1-flash", "owned_by": "DeepSeek"},
+            {"id": "kimi-k3.2-flash", "owned_by": "Kimi"},
         ]
         conn.getresponse.return_value = response({"data": rows + [{"id": "new", "owned_by": "GLM"}]})
         self.assertEqual(api.read_xmu_models(), set(XMU.values()))
@@ -178,6 +191,7 @@ class TextEndpointTests(unittest.TestCase):
         conn.getresponse.return_value = response({"data": [
             dict(rows[0], owned_by="glm"), dict(rows[1], owned_by="MiniMax"),
             dict(rows[2], id="GLM-5.4"), {"id": "deepseek-v4.1-flash"}, None,
+            dict(rows[4], owned_by="kimi"), dict(rows[4], id="kimi-k3.2"), {"id": "kimi-k3.2-flash"},
         ]})
         self.assertEqual(api.read_xmu_models(), set())
 
@@ -197,9 +211,12 @@ class TextEndpointTests(unittest.TestCase):
         conn = self.https.return_value
         for provider, model in XMU.items():
             conn.getresponse.return_value = response({"model": model, "choices": [CHOICE]})
-            api.request_text(provider, model, PROMPT, 30, max_tokens=512)
+            result = api.request_text(provider, model, PROMPT, 30, max_tokens=512)
+            self.assertEqual(result["text"], "中文回复")
+            self.assertEqual(self.https.call_args.args, ("token.xmu.edu.cn",))
             call = conn.request.call_args
             self.assertEqual(call.args, ("POST", "/v1/chat/completions"))
+            self.assertEqual(call.kwargs["headers"]["Authorization"], "Bearer " + TOKEN)
             self.assertEqual(json.loads(call.kwargs["body"]), {
                 "model": model, "max_tokens": 512, "stream": False,
                 "messages": [{"role": "user", "content": PROMPT}],
@@ -235,7 +252,7 @@ class TextEndpointTests(unittest.TestCase):
             conn.request.assert_called_once()
         content = '余额不足 {"error":{"code":"insufficient_quota"}}'
         choice = dict(CHOICE, message={"content": content})
-        conn.getresponse.return_value = response({"choices": [choice]})
+        conn.getresponse.return_value = response({"model": CAMPUS, "choices": [choice]})
         self.assertEqual(api.request_text("xmu", CAMPUS, PROMPT, 30)["text"], content)
 
     def test_distinguishes_exhausted_pool_throttling_and_model_rejection(self):
@@ -273,9 +290,9 @@ class TextEndpointTests(unittest.TestCase):
                 self.failure(expected)
         for status, data, expected in (
             (403, {"error": {"code": "unknown", "message": "额度不足"}}, "auth"),
-            (200, {"choices": [], "code": "quota_exceeded"}, "invalid"),
-            (200, {"choices": [CHOICE], "error": {"code": 429}}, "failed"),
-            (429, {"choices": [CHOICE]}, "failed"),
+            (200, {"model": CAMPUS, "choices": [], "code": "quota_exceeded"}, "invalid"),
+            (200, {"model": CAMPUS, "choices": [CHOICE], "error": {"code": 429}}, "failed"),
+            (429, {"model": CAMPUS, "choices": [CHOICE]}, "failed"),
         ):
             conn.getresponse.return_value = response(data, status)
             self.failure(expected)
@@ -298,18 +315,20 @@ class TextEndpointTests(unittest.TestCase):
         conn = self.https.return_value
         for content in ("正文", " <think>\n私有\n</think>\n正文", "<THINKING>私有</THINKING>正文"):
             message = {"content": content, "reasoning_content": "私有", "thinking": "私有"}
-            conn.getresponse.return_value = response({"choices": [dict(CHOICE, message=message)]})
+            conn.getresponse.return_value = response({
+                "model": XMU["xmu-deepseek"], "choices": [dict(CHOICE, message=message)],
+            })
             result = api.request_text("xmu-deepseek", XMU["xmu-deepseek"], PROMPT, 30)
             self.assertEqual(result, {"text": "正文", "input_tokens": None, "output_tokens": None})
         for content in ("<think>私有", "私有</think>正文", "<think>私有</think>", "<|channel|>analysis 私有"):
             choice = dict(CHOICE, message={"content": content})
-            conn.getresponse.return_value = response({"choices": [choice]})
+            conn.getresponse.return_value = response({"model": CAMPUS, "choices": [choice]})
             self.failure("invalid")
 
     def test_dpapi_fallback_is_private_and_optional_usage(self):
         self.env.clear()
         self.run.return_value = SimpleNamespace(returncode=0, stdout=TOKEN.encode())
-        self.https.return_value.getresponse.return_value = response({"choices": [CHOICE]})
+        self.https.return_value.getresponse.return_value = response({"model": CAMPUS, "choices": [CHOICE]})
         result = api.request_text("xmu", CAMPUS, PROMPT, 30)
         self.assertEqual(result, {"text": "中文回复", "input_tokens": None, "output_tokens": None})
         argv = self.run.call_args.args[0]
@@ -377,31 +396,40 @@ class TextEndpointTests(unittest.TestCase):
         with patch.object(api.time, "monotonic", side_effect=[0, 1, 2, 3, 4, 31]):
             self.failure("timeout")
         self.assertEqual(reply.read1.call_count, 4)
-        conn.getresponse.return_value = response({"choices": [CHOICE]})
+        conn.getresponse.return_value = response({"model": CAMPUS, "choices": [CHOICE]})
         conn.getresponse.return_value.length = 1
         self.failure("truncated")
 
-    def test_rejects_campus_tool_calls_and_wrong_model(self):
+    def test_campus_json_requires_exact_reported_model(self):
         conn = self.https.return_value
-        conn.getresponse.return_value = response({"model": "other", "choices": [CHOICE]})
-        self.failure("invalid")
+        for provider, model in XMU.items():
+            claim = dict(CHOICE, message={"content": model})
+            for fields in ({}, {"model": None}, {"model": ""}, {"model": model.upper()}, {"model": TOKEN}):
+                with self.subTest(provider=provider, fields=fields):
+                    conn.getresponse.return_value = response({"choices": [claim], **fields})
+                    self.failure("invalid", provider, model)
+
+    def test_rejects_campus_tool_calls(self):
+        conn = self.https.return_value
         for extra in ({"tool_calls": [{"id": "call"}]}, {"function_call": {"name": "run"}}):
             choice = dict(CHOICE, message=dict(CHOICE["message"], **extra))
-            conn.getresponse.return_value = response({"choices": [choice]})
+            conn.getresponse.return_value = response({"model": CAMPUS, "choices": [choice]})
             self.failure("invalid")
 
     def test_long_budget_wire_and_redacted_length_evidence(self):
         conn = self.https.return_value
         for count, saved in ((32768, 32768), (-1, None), (True, None), (TOKEN, None)):
             choice = dict(CHOICE, finish_reason="length", message={"content": PROMPT})
-            conn.getresponse.return_value = response({"choices": [choice], "usage": {"completion_tokens": count}})
+            conn.getresponse.return_value = response({
+                "model": "glm-5.4", "choices": [choice], "usage": {"completion_tokens": count},
+            })
             with self.assertRaises(api.TruncatedReply) as failure:
                 api.request_text("xmu-glm", "glm-5.4", PROMPT, 600, max_tokens=32768)
             self.assertEqual(json.loads(conn.request.call_args.kwargs["body"])["max_tokens"], 32768)
             self.assertEqual(vars(failure.exception), {"kind": "output_limit", "output_tokens": saved})
             self.assertIsNone(failure.exception.__context__)
 
-    def stream(self, *chunks, done=True):
+    def stream(self, *chunks, done=True, provider="xmu-glm"):
         frames = [": keepalive"] + ["data: " + json.dumps(c, ensure_ascii=False) for c in chunks]
         if done:
             frames.append("data: [DONE]")
@@ -410,12 +438,49 @@ class TextEndpointTests(unittest.TestCase):
         conn = self.https.return_value
         reply = conn.getresponse.return_value = response({})
         reply.read1.side_effect = [raw[:split], raw[split:], b""]
-        return api.request_text("xmu-glm", "glm-5.4", PROMPT, 600, max_tokens=32768)
+        return api.request_text(provider, XMU[provider], PROMPT, 600, max_tokens=32768)
+
+    def test_stream_accepts_id_on_generation_or_control_frames(self):
+        provider = "xmu-kimi-flash"
+        frames = [
+            {"choices": [{"delta": {"role": "assistant"}}]},
+            {"choices": [{"delta": {"content": "长回答"}}]},
+            {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+        ]
+        for index in range(len(frames)):
+            with self.subTest(index=index):
+                chunks = frames.copy()
+                chunks[index] = dict(chunks[index], model=XMU[provider])
+                self.assertEqual(self.stream(*chunks, provider=provider)["text"], "长回答")
+
+    def test_stream_rejects_missing_id_metadata_only_or_any_conflict(self):
+        valid = "glm-5.4"
+        part = {"choices": [{"delta": {"content": valid}}]}
+        end = {"choices": [{"delta": {}, "finish_reason": "stop"}]}
+        usage = {"choices": [], "usage": {"completion_tokens": 3}}
+        empty = {"model": valid, "choices": [{"delta": {}}]}
+        for frames in (
+            [part, end],
+            [part, end, dict(usage, model=valid)],
+            [empty, part, end],
+            [dict(part, model=TOKEN), dict(end, model=valid)],
+            [dict(part, model=valid), dict(end, model=None)],
+            [dict(part, model=valid), end, dict(usage, model=TOKEN)],
+        ):
+            with self.subTest(frames=frames), self.assertRaisesRegex(RuntimeError, "^invalid$") as error:
+                self.stream(*frames)
+            self.assertIsNone(error.exception.__context__)
+
+    def test_stream_pre_generation_errors_remain_explicit_without_model(self):
+        for code, expected in (("insufficient_quota", "quota"), (429, "rate_limited")):
+            with self.subTest(code=code), self.assertRaises(RuntimeError) as error:
+                self.stream({"error": {"code": code}})
+            self.assertEqual(error.exception.args, (expected,))
 
     def test_stream_chunks_and_reasoning_do_not_leak(self):
         result = self.stream(
             {"choices": [{"delta": {"role": "assistant", "reasoning_content": TOKEN}}]},
-            {"choices": [{"index": 0, "delta": {"content": "长"}}]},
+            {"model": "glm-5.4", "choices": [{"index": 0, "delta": {"content": "长"}}]},
             {"choices": [{"delta": {"content": "回答"}, "finish_reason": "stop"}]},
             {"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 5000}})
         self.assertEqual(result, {"text": "长回答", "input_tokens": 7, "output_tokens": 5000})
@@ -425,7 +490,7 @@ class TextEndpointTests(unittest.TestCase):
         self.assertEqual(request["max_tokens"], 32768)
 
     def test_partial_streams_never_trigger_resend_or_success(self):
-        part = {"choices": [{"delta": {"content": "长" + TOKEN}}]}
+        part = {"model": "glm-5.4", "choices": [{"delta": {"content": "长" + TOKEN}}]}
         end = {"choices": [{"delta": {}, "finish_reason": "stop"}]}
         for chunks, done, status in (
             ([part], True, "truncated"),
@@ -444,7 +509,7 @@ class TextEndpointTests(unittest.TestCase):
         self.assertEqual(self.https.return_value.request.call_count, 7)
 
     def test_stream_overhead_has_separate_budget_from_visible_text(self):
-        end = {"choices": [{"delta": {"content": "长"}, "finish_reason": "stop"}]}
+        end = {"model": "glm-5.4", "choices": [{"delta": {"content": "长"}, "finish_reason": "stop"}]}
         with patch.object(api, "_MAX_RESPONSE_BYTES", 3):
             self.assertEqual(self.stream(end)["text"], "长")
         with patch.object(api, "_MAX_RESPONSE_BYTES", 2), self.assertRaises(api.TruncatedReply) as error:
@@ -454,7 +519,7 @@ class TextEndpointTests(unittest.TestCase):
     def test_transport_truncation_is_not_a_token_limit(self):
         conn = self.https.return_value
         for length, kind in ((1, "short_read"), (api._MAX_STREAM_BYTES + 1, "response_size")):
-            conn.getresponse.return_value = response({"choices": [CHOICE]})
+            conn.getresponse.return_value = response({"model": "mm-m4", "choices": [CHOICE]})
             conn.getresponse.return_value.length = length
             with self.assertRaises(api.TruncatedReply) as failure:
                 api.request_text("xmu-m4", "mm-m4", PROMPT, 600, max_tokens=32768)
@@ -464,7 +529,7 @@ class TextEndpointTests(unittest.TestCase):
         conn = self.https.return_value
         for choice, code in ((dict(CHOICE, finish_reason="length"), "truncated"),
                              (dict(CHOICE, message={"content": " "}), "invalid"), ({}, "invalid")):
-            conn.getresponse.return_value = response({"choices": [choice]})
+            conn.getresponse.return_value = response({"model": CAMPUS, "choices": [choice]})
             self.failure(code)
         conn.getresponse.return_value.read1.side_effect = [(TOKEN + PROMPT).encode(), b""]
         self.failure("invalid")

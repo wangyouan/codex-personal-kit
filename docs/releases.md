@@ -4,7 +4,8 @@
 
 | Git 标签或历史节点 | 本机切换参数 | 内容 |
 | --- | --- | --- |
-| `main` 试用版（未发布） | `-Version v1.2.1-rc1` | 普通材料按本机授权分工，交叉审核排除同一模型 |
+| 本机试用快照（未发布） | `-Version v1.2.1-rc2` | 厦大 Kimi K3.2 Flash 用于基础任务，独立复核须同时避开相同平台和模型家族 |
+| 上一版试用快照（未发布） | `-Version v1.2.1-rc1` | 普通材料按本机授权分工，交叉审核排除同一模型 |
 | `v1.2.0` 正式版 | `-Version v1.2.0` | 27 个技能，含分任务输出预算和流式接收 |
 | 理论验证更新 | `-Version formalecon` | 27 个技能，含 L2 和可选 Lean 验证，沿用旧输出预算 |
 | 本机候选快照 | `-Version v1.2.0-rc3` | 26 个技能，保留已保存的候选内容，未创建同名 Git 标签 |
@@ -12,15 +13,27 @@
 
 ## 普通材料分工与交叉审核
 
-当前 `main` 的默认保存名为 `v1.2.1-rc1`。已有旧快照名时先按[迁移步骤](#迁移旧快照名)处理。在仓库根目录用 PowerShell 7 执行下列命令，已保存试用版时跳过第一行。核对预览再应用。
+当前工作树默认保存为 `v1.2.1-rc2`。这是本机试用快照，未创建 Git 标签或发布新版。已有的 `v1.2.1-rc1` 可继续切换。保存命令读取当前工作树，遇到重名快照会停止。请勿用当前内容补建旧版。
+
+切换前先在本机单独备份模型偏好 `research-orchestrator.json` 和[普通任务授权名单](../skills/research-orchestrator/references/routing.md#本机偏好) `research-orchestrator.routine.json`，记录原本缺失的文件。两份文件均位于 Codex 主目录，快照不包含它们，切换脚本也不会修改它们。若有旧快照名，先按[迁移步骤](#迁移旧快照名)处理。
+
+在仓库根目录用 PowerShell 7 操作。已保存本次快照时跳过前两行。每次核对预览后再应用。
 
 ```powershell
-.\scripts\save-skill-version.ps1 -Version v1.2.1-rc1 -Apply
+.\scripts\save-skill-version.ps1 -Version v1.2.1-rc2 -DryRun
+.\scripts\save-skill-version.ps1 -Version v1.2.1-rc2 -Apply
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc2 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc2 -Apply
+```
+
+回退到已保存的上一版时执行以下命令。
+
+```powershell
 .\scripts\switch-skill-version.ps1 -Version v1.2.1-rc1 -DryRun
 .\scripts\switch-skill-version.ps1 -Version v1.2.1-rc1 -Apply
 ```
 
-[普通任务授权名单](../skills/research-orchestrator/references/routing.md#本机偏好)只保存在设备上，未配置时普通任务只走本机。切回已有的 `v1.2.0` 正式快照时，旧脚本忽略这份名单。两份本机配置都不会随快照切换。切换后新开会话。
+切换后新开会话。若旧版不支持新增模型或角色名单，先按目标版本的本机备份还原两份配置并核对授权，再派发任务。不要自动添加渠道或扩大权限。返回新版时也要核对相应配置。支持普通任务名单的版本在缺少授权时仅使用本机，`v1.2.0` 正式版会忽略这份名单。
 
 ## 迁移旧快照名
 
@@ -90,7 +103,7 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 ## FormalEcon
 
-以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[分任务输出预算](#分任务输出预算)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.2.0`。
+以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[本机试用快照](#普通材料分工与交叉审核)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.2.1-rc2`。
 
 当时的候选快照（现名 `v1.2.0-rc3`）含 26 个技能，可能早于模型偏好更新。`pre-formalecon` 记录升级前实际安装的 26 个技能，`formalecon` 从当时的工作树保存 27 个技能。两者均不包含账户配置、模型偏好、Lean 工具链或编译缓存。模型偏好单独在本机备份，切换只影响受管技能。
 

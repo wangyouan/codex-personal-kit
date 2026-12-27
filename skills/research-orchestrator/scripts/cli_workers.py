@@ -184,9 +184,10 @@ def _parse_agy(raw, model):
         raise RuntimeError(_error_code(result))
     if result["status"] != "SUCCESS":
         raise RuntimeError("failed")
-    # Require the Helium CLI handshake. A requested model is not proof of dispatch.
+    # Only trust CLI metadata. Helium specifically requires the init handshake.
     initial = [e.get("init") or {} for e in events[:-1] if e["event"] == "init"]
-    if model.startswith("gemini-helium-") and not any(x.get("model") == model for x in initial):
+    identity = initial if model.startswith("gemini-helium-") else initial + [result]
+    if not any(x.get("model") == model for x in identity):
         raise RuntimeError("invalid")
     for item in initial + [result]:
         if item.get("model") not in (None, "", model):

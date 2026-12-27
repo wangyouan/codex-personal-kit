@@ -28,10 +28,10 @@
 `routine` 在同一目录另读 `research-orchestrator.routine.json`。只有用户指定可用于普通材料的渠道才写入，以下仅为格式示例。
 
 ```json
-{"providers": ["xmu-m4", "xmu-glm", "codebuddy-kimi", "codebuddy", "agy-neon", "agy-helium"]}
+{"providers": ["xmu-m4", "xmu-glm", "xmu-deepseek", "xmu-kimi-flash", "codebuddy-kimi", "codebuddy-glm", "codebuddy", "agy-neon", "agy-helium"]}
 ```
 
-自动派发按角色顺序过滤，首选与备用都受名单约束。显式 `--providers` 也不能越界。个人 DeepSeek Pro 不可加入。文件缺失或名单为空时只用本机千问。本机千问仍受 `disabled` 约束。若用户限制本次材料只能给某个服务，用 `approved` 严格列出获准渠道。名单不随技能同步，切换旧版本不影响原偏好文件。
+自动派发按角色顺序过滤，首选与备用都受名单约束。显式 `--providers` 也不能越界。个人 DeepSeek Pro 不可加入。文件缺失或名单为空时只用本机千问。本机千问仍受 `disabled` 约束。若用户限制本次材料只能给某个服务，用 `approved` 严格列出获准渠道。名单不随技能同步，版本切换脚本保留这些文件。回退到不支持新渠道的版本前，准备该版本兼容的两份配置，核对是否有后续授权变更，再按对应备份恢复。
 
 改动后用 `delegate.py --scope routine --role execute` 等命令预览受影响角色，不加 `--check` 或 `--apply`。预览不查询额度。常规任务照常直接执行。
 
@@ -43,25 +43,29 @@
 
 | 角色 | 从左到右，首次成功即停 |
 |---|---|
-| `execute` 常规执行 | Helium High → 厦大 M4 → CodeBuddy M4 |
-| `organize` 整理 | Helium Medium → Helium High → 厦大 GLM-5.4 |
-| `extract` 基础摘录 | Helium Low → Helium Medium → 厦大 GLM-5.4 |
-| `bulk` 大批量低成本分类 | 厦大 DeepSeek Flash → Helium Low → 本机千问 |
-| `code` 编程 | Helium High → CodeBuddy M4 → 厦大 M4 → Kimi |
-| `data` 复杂数据 | Helium XHigh → CodeBuddy M4 → 厦大 M4 |
-| `review` 论文审阅 | CodeBuddy M4 → CodeBuddy GLM-5.4 → Kimi → Neon High |
-| `code-review` 代码审阅 | CodeBuddy M4 → CodeBuddy GLM-5.4 → Kimi → 厦大 M4 |
-| `check` 数值复算 | 厦大 M4 → 厦大 GLM-5.4 → CodeBuddy M4 |
-| `theory` 理论与反例 | Neon High → Kimi → CodeBuddy M4 → 厦大 M4 |
-| `writing` 中文 | CodeBuddy GLM-5.4 → 厦大 GLM-5.4 → CodeBuddy M4 → Kimi |
-| `email` 只拟稿 | CodeBuddy GLM-5.4 → Helium High → 厦大 GLM-5.4 |
-| `english` 英文 | Kimi → Neon High |
+| `execute` 常规执行 | 厦大 M4 → CodeBuddy M4 → Helium High |
+| `organize` 整理 | 厦大 GLM-5.4 → Helium Medium → Helium High |
+| `extract` 基础摘录 | 厦大 GLM-5.4 → Helium Low → Helium Medium |
+| `bulk` 同构批量任务 | 厦大 DeepSeek Flash → 厦大 Kimi K3.2 Flash → Helium Low → 本机千问 |
+| `code` 编程 | 厦大 M4 → Helium High → CodeBuddy M4 → CodeBuddy Kimi |
+| `data` 复杂数据 | 厦大 M4 → Helium High → CodeBuddy M4 → Helium XHigh |
+| `review` 论文审阅 | CodeBuddy Kimi → Helium High → Neon High → CodeBuddy M4 → CodeBuddy GLM-5.4 → 厦大 M4 |
+| `code-review` 代码审阅 | CodeBuddy GLM-5.4 → Helium High → 厦大 M4 → CodeBuddy M4 → CodeBuddy Kimi |
+| `check` 数值复算 | 厦大 M4 → 厦大 GLM-5.4 → CodeBuddy M4 → CodeBuddy GLM-5.4 → Helium High |
+| `theory` 理论与反例 | Neon High → CodeBuddy Kimi → 厦大 M4 → CodeBuddy M4 |
+| `writing` 中文 | 厦大 GLM-5.4 → CodeBuddy GLM-5.4 → CodeBuddy Kimi → CodeBuddy M4 |
+| `email` 只拟稿 | 厦大 GLM-5.4 → CodeBuddy GLM-5.4 → Helium High |
+| `english` 英文 | CodeBuddy Kimi → Neon High |
 
 Flash 只允许用于 `execute`、`organize`、`extract`、`bulk` 四类基础任务。审核、复算、写作、数据分析和代码任务无论自动还是显式主备，均在读取材料前排除 Flash。
 
 ## 交叉审核
 
-常规任务无需双审。需要复核时，用 `review`、`code-review`、`theory` 或 `check` 检查原始证据与候选成果。若有外部执行者，将其返回的实际 `provider` 传给 `--independent-of`，不要照抄预定首选。脚本也会排除同一模型的其他入口和推理档位，例如厦大 M4 与 CodeBuddy M4、两处 GLM-5.4、Helium 各档。
+常规任务无需双审。需要复核时，用 `review`、`code-review`、`theory` 或 `check` 检查原始证据与候选成果。若有外部执行者，将其返回的实际 `provider` 传给 `--independent-of`，不要照抄预定首选。脚本会从主备候选中同时剔除前序任务用过的所有平台和模型家族。显式名单、停用项和资料权限先行，过滤后不另加渠道。没有前序编号时脚本无法判断独立性。
+
+- 厦大 M4 写代码，厦大 GLM 与 CodeBuddy M4 分别因同平台和同家族被排除。`code-review` 和 `check` 默认先选 CodeBuddy GLM-5.4，再选 AGY Helium High。
+- 厦大 Kimi Flash 做摘录后，CodeBuddy Kimi Pro 也属于 Kimi 家族。校内 GLM 与其他 GLM 同族。AGY 的 Neon 和 Helium 同平台。个人 DeepSeek 两种调用方式共用同一平台。
+- 复核用相同的原始要求、数据口径与证据，不附 Codex 的预判或其他审核意见。同时需要复算与两次独立审核时，优先在本机用程序复算，检查比较基准、零值、缺失值与合并键。若使用模型复算且后续审核也须与复算独立，排除名单还应包含该模型的实际渠道。
 
 需要两份独立意见时，下面的例子假定原稿由厦大 GLM-5.4 起草。给两位审核者相同的原始简报，各自作答。第一轮未成功时先处理失败原因，避免重复发送。
 
@@ -72,7 +76,7 @@ if ($first.status -eq 'success') {
 }
 ```
 
-备用切换不会多产一份审阅。若无不同模型可用，报告 `no_route`，保留已完成的核查，说明缺口。对照原文、代码与计算裁决分歧，不能按票数决定。
+备用切换不会多产一份审阅。若无跨平台且不同家族的获准候选，报告 `no_route`，保留已完成的核查，说明缺口。对照原文、代码与计算裁决分歧，不能按票数决定。
 
 ## 调用
 
@@ -106,9 +110,8 @@ CLI 返回成功但 `finish_reason_confirmed` 为 `false` 时，客户端没有�
 & $python -B -X utf8 $worker --scope approved --role data --providers agy-helium-xhigh --input task.txt --output answer.txt --apply
 # 本机处理涉及个人信息的邮件草稿
 & $python -B -X utf8 $worker --scope local --role email --input mail.txt --output draft.txt --apply
-# 分别向两个获准模型独立派发，双审要做两次
-& $python -B -X utf8 $worker --scope approved --role review --providers codebuddy --input excerpt.txt --output m4.txt --apply
-& $python -B -X utf8 $worker --scope approved --role review --providers codebuddy-glm --input excerpt.txt --output glm.txt --apply
+# 原代码由厦大 M4 生成。仅允许这两个候选审核，第一位成功即停
+& $python -B -X utf8 $worker --scope approved --role code-review --providers codebuddy-glm,agy-helium --independent-of xmu-m4 --input excerpt.txt --output review.txt --apply
 ```
 
 ## 本地表格执行
@@ -139,16 +142,16 @@ CLI 返回成功但 `finish_reason_confirmed` 为 `false` 时，客户端没有�
 
 ## 失败处理
 
-- 厦大返回 `insufficient_quota` 等明确的账户额度不足错误时，跳过本次其余厦大入口，记录 `skipped_quota`，直接转向名单内其他服务。AGY 明确额度不足时，跳过同一额度池的其余候选，含其他 Helium 档位。CodeBuddy 拒绝时尝试下一项。新任务从指定首选重新开始，不缓存额度状态。
+- 厦大返回 `insufficient_quota` 等明确的账户额度不足错误时，跳过本次其余厦大入口，记录 `skipped_quota`，直接转向名单内其他服务。AGY 明确额度不足时，跳过同一额度池的其余候选，含其他 Helium 档位。CodeBuddy 仅在明确额度不足、限流或模型不可用时尝试下一项。认证失败、权限不足或不明错误立即停止。新任务从指定首选重新开始，不缓存额度状态。
 - 仅限流、模型未开放或明确不可用时，尝试下一模型，可继续用同一平台的其他模型。HTTP 429 可能表示限流，不能仅凭这个数字判断整个账户用完。按[厦大接入文档](https://token.xmu.edu.cn/docs)区分错误码。模型正常回答里提到“额度不足”不会触发重发。
 - 每个候选至多尝试一次。认证失败、超时、截断、工具越权、请求结果不明或保存失败时停止，避免重复处理。`no_route` 时 Codex 在原权限内接手，无法合规完成则说明缺口。
-- JSON 结果的 `routes` 记录尝试和跳过原因。答复带 `provider`、`text` 及可得的 token 数，指定 `--output` 时以 `saved` 替代正文。核实原文、算式和代码后才能采纳。
+- JSON 结果的 `routes` 记录尝试、`platform`、`family` 和跳过原因。预览和失败项中的 `model` 只是请求值。成功前须核对响应或 CLI 事件中的模型标识。元数据只代表服务报告的身份，不能验证底层权重。答复带 `provider`、`text` 及可得的 token 数，指定 `--output` 时以 `saved` 替代正文。核实原文、算式和代码后才能采纳。
 
 ## 渠道配置
 
-- `xmu-m4`、`xmu-glm`、`xmu-deepseek`、`xmu` 分别对应 `mm-m4`、`glm-5.4`、`deepseek-v4.1-flash`、`glm-5.3-flash-local`。优先使用本机环境变量 `XMU_TOKEN_API_KEY`，Windows 也可从同用户 DPAPI 保护的 `~/.gemini/config/local/xmu-token.credential.xml` 读取。密钥、登录和配置不随技能同步。
+- `xmu-m4`、`xmu-glm`、`xmu-deepseek`、`xmu-kimi-flash`、`xmu` 分别对应 `mm-m4`、`glm-5.4`、`deepseek-v4.1-flash`、`kimi-k3.2-flash`、`glm-5.3-flash-local`。按[学校使用说明](https://news.xmu.edu.cn/info/1003/542802.htm)限制提交内容。仅 `xmu` 可作为 `campus` 的校内服务。优先使用本机环境变量 `XMU_TOKEN_API_KEY`，Windows 也可从同用户 DPAPI 保护的 `~/.gemini/config/local/xmu-token.credential.xml` 读取。密钥、登录和配置不随技能同步。
 - Google Antigravity 的 `agy-helium` 是 High。四档均可以 `agy-helium-low`、`agy-helium-medium`、`agy-helium-high`、`agy-helium-xhigh` 指定。禁止在同一名单中重复列两个 High 别名。脚本核对 CLI 的 init 模型标识。`agy-neon` 对应 Neon High。兼容旧入口 `agy-claude`、`agy-gemini`，分别用 `claude-sonnet-5-5-low` 和 `gemini-4-neon-low`。会话设置 `useG1Credits=false`，使用[单轮输入](https://antigravity.google/docs/cli/headless/)及[权限规则](https://antigravity.google/docs/permissions/)。
-- CodeBuddy 审核用 `codebuddy-kimi`（`kimi-k3.1-pro`）和 `codebuddy`（`minimax-m4`）。`codebuddy-glm`（`glm-5.4`）用于复审、中文写作和邮件拟稿。`codebuddy-free`（`hy4flash-free`）只允许明确指定的简单摘录或批量分类，不能作为审核主备。Windows 使用已安装的 npm 入口及 Node。关闭内置工具、额外 MCP 和会话持久化。按流式事件核对模型和最终结果，无法确认模型时停止。临时目录不能隔离用户级配置、钩子或供应商留存。
+- CodeBuddy 论文审核优先 `codebuddy-kimi`（`kimi-k3.1-pro`），代码审核优先 `codebuddy-glm`（`glm-5.4`），`codebuddy`（`minimax-m4`）可作备用。`codebuddy-free`（`hy4flash-free`）只允许明确指定的简单摘录或批量分类，不能作为审核主备。Windows 使用已安装的 npm 入口及 Node。关闭内置工具、额外 MCP 和会话持久化。按流式事件核对模型和最终结果，无法确认模型时停止。临时目录不能隔离用户级配置、钩子或供应商留存。
 - `ollama` 仅访问 `127.0.0.1:11434`。发送材料前确认是本地 GGUF 标签 `qwen3.5:9b-q4_K_M`，拒绝云端标识，不代下载。
 
 ## 仅在用户要求时诊断

@@ -38,18 +38,18 @@ ROLES = {
 }
 # Routine briefs share the role order, but only within the user's local allowlist.
 PUBLIC = {
-    "execute": ("agy-helium", "xmu-m4", "codebuddy"),
-    "organize": ("agy-helium-medium", "agy-helium", "xmu-glm"),
-    "extract": ("agy-helium-low", "agy-helium-medium", "xmu-glm"),
-    "bulk": ("xmu-deepseek", "agy-helium-low", "ollama"),
-    "data": ("agy-helium-xhigh", "codebuddy", "xmu-m4"),
-    "code": ("agy-helium", "codebuddy", "xmu-m4", "codebuddy-kimi"),
-    "code-review": ("codebuddy", "codebuddy-glm", "codebuddy-kimi", "xmu-m4"),
-    "check": ("xmu-m4", "xmu-glm", "codebuddy"),
-    "review": ("codebuddy", "codebuddy-glm", "codebuddy-kimi", "agy-neon"),
-    "theory": ("agy-neon", "codebuddy-kimi", "codebuddy", "xmu-m4"),
-    "writing": ("codebuddy-glm", "xmu-glm", "codebuddy", "codebuddy-kimi"),
-    "email": ("codebuddy-glm", "agy-helium", "xmu-glm"),
+    "execute": ("xmu-m4", "codebuddy", "agy-helium"),
+    "organize": ("xmu-glm", "agy-helium-medium", "agy-helium"),
+    "extract": ("xmu-glm", "agy-helium-low", "agy-helium-medium"),
+    "bulk": ("xmu-deepseek", "xmu-kimi-flash", "agy-helium-low", "ollama"),
+    "data": ("xmu-m4", "agy-helium", "codebuddy", "agy-helium-xhigh"),
+    "code": ("xmu-m4", "agy-helium", "codebuddy", "codebuddy-kimi"),
+    "code-review": ("codebuddy-glm", "agy-helium", "xmu-m4", "codebuddy", "codebuddy-kimi"),
+    "check": ("xmu-m4", "xmu-glm", "codebuddy", "codebuddy-glm", "agy-helium"),
+    "review": ("codebuddy-kimi", "agy-helium", "agy-neon", "codebuddy", "codebuddy-glm", "xmu-m4"),
+    "theory": ("agy-neon", "codebuddy-kimi", "xmu-m4", "codebuddy"),
+    "writing": ("xmu-glm", "codebuddy-glm", "codebuddy-kimi", "codebuddy"),
+    "email": ("xmu-glm", "codebuddy-glm", "agy-helium"),
     "english": ("codebuddy-kimi", "agy-neon"),
 }
 PREFERENCES = (Path(os.environ["CODEX_HOME"]) if os.environ.get("CODEX_HOME")
@@ -77,6 +77,7 @@ def _route(args, provider):
     if provider in PERSONAL:
         cap = 2048
     return {"provider": provider, "model": MODELS[provider], "status": "unchecked",
+            "platform": _platform(provider), "family": _model_family(provider),
             "max_tokens": cap, "timeout_seconds": args.timeout or seconds}
 
 
@@ -143,12 +144,25 @@ def _routine_providers():
     return set(providers) | {"ollama"}
 
 
+def _platform(provider):
+    """A CLI forwarding to a personal endpoint shares that endpoint's platform."""
+    if provider in PERSONAL:
+        return "deepseek"
+    if provider in XMU_MODELS:
+        return "xmu"
+    if provider in CODEBUDDY_MODELS:
+        return "codebuddy"
+    if provider in AGY_MODELS:
+        return "agy"
+    return provider  # local Ollama
+
+
 def _model_family(provider):
-    """Identify the same reviewer across services, aliases and effort levels."""
+    """Conservatively group related versions, including cross-platform aliases."""
     model = MODELS[provider]
     if model == "mm-m4":
-        return "minimax-m4"
-    for family in ("gemini-helium", "gemini-4-neon"):
+        return "minimax"
+    for family in ("minimax", "glm", "kimi", "deepseek", "gemini", "claude"):
         if model.startswith(family + "-"):
             return family
     return model
@@ -255,8 +269,10 @@ def dispatch(args):
         previous = args.independent_of.split(",")
         if args.check or args.role not in REVIEW_ROLES or any(p not in MODELS for p in previous):
             return {"status": "invalid_request"}
-        excluded = {_model_family(p) for p in previous}
-        providers = tuple(p for p in providers if _model_family(p) not in excluded)
+        platforms = {_platform(p) for p in previous}
+        families = {_model_family(p) for p in previous}
+        providers = tuple(p for p in providers
+                          if _platform(p) not in platforms and _model_family(p) not in families)
         if not providers:
             return {"status": "no_route"}
     if args.xmu_max_tokens is not None and (
@@ -324,7 +340,6 @@ def dispatch(args):
         route["status"] = "success"
         if is_cli:
             route["finish_reason_confirmed"] = result.pop("finish_reason_confirmed", False)
-        if model.startswith("gemini-helium-"):
             route["cli_model_confirmed"] = True
         if table:
             try:
@@ -351,7 +366,7 @@ def main(argv=None):
     parser.add_argument("--role", choices=ROLES, default="execute")
     parser.add_argument("--scope", choices=("local", "campus", "routine", "public", "approved"),
                         help="Default local for briefs. Bare --check queries enabled providers.")
-    parser.add_argument("--independent-of", help="Exclude previous provider IDs (comma-separated) and equivalent models from a review")
+    parser.add_argument("--independent-of", help="Exclude every prior platform and model family from review, using actual provider IDs (comma-separated)")
     parser.add_argument("--input", default="-", help="Short UTF-8 brief or - for stdin")
     parser.add_argument("--table", help="Local CSV. Send the header and task only. Requires a new .csv output.")
     parser.add_argument("--output", help="New reply file, required for local, campus and routine. Omits text from stdout.")

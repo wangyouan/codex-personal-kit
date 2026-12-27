@@ -134,8 +134,9 @@ class RoutingTests(unittest.TestCase):
                                      ("agy-helium", "agy-helium-xhigh"), ("agy-helium-low", "agy-helium-high"),
                                      ("agy-neon", "agy-gemini"), ("deepseek-pro", "claude-deepseek")):
             args = ["--scope", "approved", "--role", "review", "--independent-of", previous, "--providers"]
-            routes = self.invoke(*args, f"codebuddy-kimi,{equivalent}")["routes"]
-            self.assertEqual([r["provider"] for r in routes], ["codebuddy-kimi"])
+            other = "ollama"
+            routes = self.invoke(*args, f"{other},{equivalent}")["routes"]
+            self.assertEqual([r["provider"] for r in routes], [other])
             self.assertEqual(self.invoke(*args, equivalent, "--apply", ok=False)["status"], "no_route")
         self.routine("codebuddy", "codebuddy-kimi", "codebuddy-glm", "agy-neon")
         routes = self.invoke("--scope", "routine", "--role", "review",
@@ -153,18 +154,18 @@ class RoutingTests(unittest.TestCase):
             RuntimeError("rate_limited"),
             (0, json.dumps({"type": "result", "is_error": False, "result": "first private critique",
                             "modelUsage": {"minimax-m4": {}}})),
-            (0, json.dumps({"type": "result", "is_error": False, "result": "second critique",
-                            "modelUsage": {"kimi-k3.1-pro": {}}})),
+            (0, stream({"step_type": "agent_response"}, "gemini-4-neon-high")),
         ]
         args = ["--scope", "routine", "--role", "review", "--apply"]
         first = self.invoke(*args, "--independent-of", "xmu-glm", "--output", str(self.preferences.parent / "one"))
         self.assertEqual(first["provider"], "codebuddy")
         prior = "xmu-glm," + first["provider"]
         second = self.invoke(*args, "--independent-of", prior, "--output", str(self.preferences.parent / "two"))
-        self.assertEqual(second["provider"], "codebuddy-kimi")
+        self.assertEqual(second["provider"], "agy-neon")
         self.assertEqual(self.run.call_count, 3)
-        self.assertEqual(self.run.call_args_list[1].args[2], self.run.call_args_list[2].args[2])
-        self.assertNotIn("first private critique", self.run.call_args.args[2])
+        second_prompt = json.loads(self.run.call_args.args[2])["message"]["content"]
+        self.assertEqual(self.run.call_args_list[1].args[2], second_prompt)
+        self.assertNotIn("first private critique", second_prompt)
         self.http.assert_not_called()
 
     def test_review_filter_never_widens_scope_or_changes_a_writing_task(self):
@@ -180,6 +181,53 @@ class RoutingTests(unittest.TestCase):
         self.brief.assert_not_called()
         self.run.assert_not_called()
         self.http.assert_not_called()
+
+    def test_cross_platform_and_family_filters_apply_to_all_candidates(self):
+        for prior, candidates, eligible in (
+            ("xmu-m4", "xmu-glm,codebuddy,codebuddy-glm,agy-helium", ["codebuddy-glm", "agy-helium"]),
+            ("xmu-kimi-flash", "xmu-m4,codebuddy-kimi,codebuddy-glm", ["codebuddy-glm"]),
+            ("xmu", "xmu-m4,codebuddy-glm,codebuddy", ["codebuddy"]),
+            ("xmu-deepseek", "deepseek-pro,codebuddy", ["codebuddy"]),
+            ("codebuddy-glm", "codebuddy-kimi,xmu-glm,xmu-m4", ["xmu-m4"]),
+            ("agy-neon", "agy-claude,agy-helium-high,codebuddy", ["codebuddy"]),
+            ("xmu-m4,codebuddy-glm", "codebuddy-kimi,xmu-glm,agy-helium", ["agy-helium"]),
+        ):
+            with self.subTest(prior=prior):
+                result = self.invoke("--scope", "approved", "--role", "review", "--providers", candidates,
+                                     "--independent-of", prior)
+                self.assertEqual([r["provider"] for r in result["routes"]], eligible)
+        self.routine("xmu-m4", "xmu-glm", "codebuddy", "codebuddy-glm", "agy-helium")
+        for role in ("check", "code-review"):
+            review = self.invoke("--scope", "routine", "--role", role, "--independent-of", "xmu-m4")
+            self.assertEqual([r["provider"] for r in review["routes"]], ["codebuddy-glm", "agy-helium"])
+        self.routine("xmu-glm", "codebuddy")
+        denied = self.invoke("--scope", "routine", "--role", "check", "--independent-of", "xmu-m4",
+                             "--apply", ok=False)
+        self.assertEqual(denied["status"], "no_route")
+        self.brief.assert_not_called()
+        self.run.assert_not_called()
+        self.http.assert_not_called()
+
+    def test_bulk_kimi_needs_own_authorization_and_shares_xmu_quota(self):
+        args = ["--scope", "routine", "--role", "bulk"]
+        self.routine("xmu-deepseek", "agy-helium-low")
+        self.assertNotIn("xmu-kimi-flash", [r["provider"] for r in self.invoke(*args)["routes"]])
+        denied = self.invoke(*args, "--providers", "xmu-kimi-flash", ok=False)
+        self.assertEqual(denied["status"], "scope_denied")
+        self.routine("xmu-deepseek", "xmu-kimi-flash", "agy-helium-low")
+        self.http.side_effect = [RuntimeError("rate_limited"), ANSWER, RuntimeError("quota")]
+        self.run.return_value = 0, stream({"step_type": "agent_response"}, "gemini-helium-low")
+        out = self.preferences.parent
+        first = self.invoke(*args, "--apply", "--output", str(out / "rate"))
+        self.assertEqual(first["provider"], "xmu-kimi-flash")
+        self.assertEqual(self.http.call_args.args[:2], ("xmu-kimi-flash", "kimi-k3.2-flash"))
+        self.assertEqual(self.http.call_args.kwargs["max_tokens"], 4096)
+        second = self.invoke(*args, "--apply", "--output", str(out / "quota"))
+        self.assertEqual([r["status"] for r in second["routes"]], ["quota", "skipped_quota", "success"])
+        self.assertEqual(second["provider"], "agy-helium-low")
+        self.assertEqual(self.http.call_count, 3)
+        self.run.assert_called_once()
+        self.catalog.assert_not_called()
 
     def test_obvious_credentials_stop_before_routing_including_table_headers(self):
         self.routine("xmu-m4")
@@ -328,12 +376,12 @@ class RoutingTests(unittest.TestCase):
         self.run.return_value = 1, "not-json"
         report = self.invoke("--check", "--providers", "agy-claude")
         self.assertEqual(report["routes"][0]["status"], "quota_unknown")
-        self.run.return_value = 0, stream({"step_type": "agent_response"})
+        self.run.return_value = 0, stream({"step_type": "agent_response"}, delegate.MODELS["agy-claude"])
         self.assertEqual(self.invoke("--scope", "public", "--providers", "agy-claude", "--apply")["text"], "7")
         self.assertEqual(self.run.call_count, 2)
 
     def test_stdin_single_message_and_scoped_settings(self):
-        self.run.return_value = 0, stream({"step_type": "agent_response"})
+        self.run.return_value = 0, stream({"step_type": "agent_response"}, delegate.MODELS["agy-gemini"])
         self.run.reset_mock()
         report = self.invoke("--providers", "agy-gemini,ollama", "--scope", "public", "--apply")
         self.assertEqual(report["text"], "7")
@@ -476,7 +524,7 @@ class RoutingTests(unittest.TestCase):
         self.assertNotIn("text", result)
         self.run.assert_not_called()
 
-    def test_separate_approved_reviews_have_independent_routes(self):
+    def test_separate_approved_codebuddy_calls_obey_timeouts(self):
         for provider, model in (("codebuddy-kimi", "kimi-k3.1-pro"), ("codebuddy", "minimax-m4")):
             self.run.return_value = 0, json.dumps({"type": "result", "is_error": False, "result": model,
                                                   "modelUsage": {model: {}}})
@@ -502,11 +550,11 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(self.invoke(*args)["provider"], "ollama")
 
     def test_public_roles_select_the_expected_first_model_and_stop(self):
-        expected = {"execute": "gemini-helium-high", "organize": "gemini-helium-medium",
-                    "code": "gemini-helium-high", "data": "gemini-helium-xhigh",
-                    "review": "minimax-m4", "check": "mm-m4", "code-review": "minimax-m4",
+        expected = {"execute": "mm-m4", "organize": "glm-5.4",
+                    "code": "mm-m4", "data": "mm-m4",
+                    "review": "kimi-k3.1-pro", "check": "mm-m4", "code-review": "glm-5.4",
                     "theory": "gemini-4-neon-high", "writing": "glm-5.4", "email": "glm-5.4",
-                    "english": "kimi-k3.1-pro", "extract": "gemini-helium-low",
+                    "english": "kimi-k3.1-pro", "extract": "glm-5.4",
                     "bulk": "deepseek-v4.1-flash"}
         self.assertEqual(set(expected), set(delegate.ROLES))
         for role, model in expected.items():
@@ -518,7 +566,9 @@ class RoutingTests(unittest.TestCase):
                     else stream({"step_type": "agent_response"}, model))
                 args = [] if role == "execute" else ["--role", role]
                 result = self.invoke("--scope", "public", *args, "--apply")
-                if role in ("email", "writing"):
+                if role in ("email", "writing", "extract", "organize"):
+                    self.assertEqual(result["provider"], "xmu-glm")
+                if role == "code-review":
                     self.assertEqual(result["provider"], "codebuddy-glm")
                 self.assertEqual(result["role"], role)
                 self.assertEqual(result["routes"][0]["model"], model)
@@ -529,7 +579,7 @@ class RoutingTests(unittest.TestCase):
                     self.assertEqual(flags[flags.index("--model") + 1], model)
                 else:
                     self.assertEqual(self.http.call_args.args[1], model)
-                    self.assertEqual(self.http.call_args.kwargs["max_tokens"], {"bulk": 4096, "check": 8192}[role])
+                    self.assertEqual(self.http.call_args.kwargs["max_tokens"], delegate.BUDGETS[role][0])
                 self.catalog.assert_not_called()
 
     def test_no_flash_review_even_as_fallback_or_on_campus(self):
@@ -537,7 +587,7 @@ class RoutingTests(unittest.TestCase):
             for scope in ("public", "campus", "local"):
                 report = self.invoke("--scope", scope, "--role", role)
                 self.assertFalse(any("flash" in route["model"] for route in report["routes"]))
-            for provider in ("xmu", "xmu-deepseek", "codebuddy-free"):
+            for provider in ("xmu", "xmu-deepseek", "xmu-kimi-flash", "codebuddy-free"):
                 self.invoke("--scope", "approved", "--role", role, "--providers", "codebuddy," + provider,
                             "--apply", ok=False)
         self.run.assert_not_called()
@@ -552,7 +602,7 @@ class RoutingTests(unittest.TestCase):
         self.run.assert_not_called()
         for model in (None, "gemini-4-neon-low"):
             self.run.return_value = 0, stream({"step_type": "agent_response"}, model)
-            report = self.invoke("--scope", "public", "--apply", ok=False)
+            report = self.invoke("--scope", "public", "--providers", "agy-helium,xmu-m4", "--apply", ok=False)
             self.assertEqual(report["routes"][0]["status"], "invalid")
             self.assertEqual(len(report["routes"]), 1)
         self.http.assert_not_called()
@@ -567,7 +617,7 @@ class RoutingTests(unittest.TestCase):
             self.brief.side_effect = self.read_brief
             job = Path(tmp) / "job.txt"
             job.write_text("Group by group and sum amount", encoding="utf-8")
-            args = ["--scope", "public", "--table", str(path), "--output", str(out), "--apply"]
+            args = ["--scope", "public", "--providers", "agy-helium", "--table", str(path), "--output", str(out), "--apply"]
             self.invoke(*args, "--input", str(path), ok=False)
             self.run.assert_not_called()
             with patch.object(delegate, "request_cli", return_value={"text": '{"op":"run"}'}) as ask:
@@ -584,7 +634,7 @@ class RoutingTests(unittest.TestCase):
             self.http.assert_not_called()
 
     def test_scopes_cannot_expand_on_low_quota(self):
-        for other in ("xmu-m4", "xmu-glm", "xmu-deepseek", "agy-claude", "codebuddy"):
+        for other in ("xmu-m4", "xmu-glm", "xmu-deepseek", "xmu-kimi-flash", "agy-claude", "codebuddy"):
             result = self.invoke("--scope", "campus", "--providers", "xmu," + other, "--apply", ok=False)
             self.assertEqual(result["status"], "scope_denied")
         self.invoke("--scope", "approved", "--apply", ok=False)
@@ -600,7 +650,7 @@ class RoutingTests(unittest.TestCase):
 
     def test_whole_campus_pool_skipped_on_quota_then_agy_directly(self):
         self.http.side_effect = RuntimeError("quota")
-        self.run.return_value = 0, stream({"step_type": "agent_response"})
+        self.run.return_value = 0, stream({"step_type": "agent_response"}, delegate.MODELS["agy-claude"])
         result = self.invoke("--providers", "xmu-m4,xmu-glm,agy-claude", "--scope", "public", "--role", "review", "--apply")
         self.assertEqual([r["status"] for r in result["routes"]], ["quota", "skipped_quota", "success"])
         self.assertEqual(result["provider"], "agy-claude")

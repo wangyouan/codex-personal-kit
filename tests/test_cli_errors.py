@@ -115,7 +115,7 @@ class CliErrors(unittest.TestCase):
 
     def test_success_is_never_an_error_and_no_preflight_is_run(self):
         for worker, raw in (
-            (AGY, agy(status="SUCCESS", response=BRIEF, error={"code": 429})),
+            (AGY, agy(status="SUCCESS", model=AGY[1], response=BRIEF, error={"code": 429})),
             (BUDDY, buddy(is_error=False, result=BRIEF, modelUsage={BUDDY[1]: {}}, error={"code": 429})),
         ):
             self.run.reset_mock()
@@ -124,6 +124,11 @@ class CliErrors(unittest.TestCase):
             self.run.assert_called_once()
             self.assertNotIn("usage", self.run.call_args.args[1])
             self.failure(worker, raw, "invalid")
+
+    def test_neon_cannot_confirm_its_own_identity_in_the_answer(self):
+        self.run.return_value = 0, agy(status="SUCCESS", response=AGY[1])
+        with self.assertRaisesRegex(RuntimeError, "invalid"):
+            cli.request_cli(*AGY, BRIEF, 30)
 
     def test_nonterminal_events_never_supply_an_error_or_allow_tool_replay(self):
         for kind in ("user_input", "agent_response"):
@@ -221,7 +226,7 @@ class CliExecution(unittest.TestCase):
 
     def test_child_drops_api_keys_and_never_uses_paid_credits(self):
         keys = {"GEMINI_API_KEY": "<token>", "GOOGLE_API_KEY": "<token>"}
-        success = subprocess.CompletedProcess([], 0, agy(status="SUCCESS", response="ok").encode())
+        success = subprocess.CompletedProcess([], 0, agy(status="SUCCESS", model=AGY[1], response="ok").encode())
         with patch.dict(os.environ, keys), patch.object(cli, "_program", return_value=["fixture"]), \
                 patch.object(subprocess, "run", return_value=success) as run:
             self.assertEqual(cli.request_cli(*AGY, BRIEF, 30)["text"], "ok")
