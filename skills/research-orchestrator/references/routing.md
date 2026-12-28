@@ -1,6 +1,6 @@
 # 直接派发与错误切换
 
-本页适用于 `delegate.py`。AMD 服务器上的 OpenCode 有[单独的派发与验收流程](amd-opencode.md)，只处理经审核可公开的内容或合成样例。AMD、OpenCode 和 SCNet-Max 都不应写入此脚本的模型名单。
+本页适用于 `delegate.py`。所有研究项目先由 Codex 判断是否有适合[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。只有确定可公开或合成的材料才能进入工作区。常规模型顺序仅用于直接调用，不将 AMD、OpenCode 或 SCNet-Max 写入模型名单。
 
 ## 资料权限
 

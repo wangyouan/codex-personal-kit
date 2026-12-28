@@ -402,21 +402,35 @@ source_path = "skills/get-review-theme"
     Set-SyncFixture "$repo/$amd" 'Updated AMD controls'
     Set-SyncFixture "$repo/$orchestrator" 'Updated OpenCode delegation'
     Invoke-SyncTest $save $openCode -ExpectFailure
-    Invoke-SyncTest $save @('-DryRun')
+    Invoke-SyncTest $save @('-Version','v1.2.1-rc4','-DryRun')
     Assert-SyncTest (!(Test-Path -LiteralPath $rc4)) 'RC4 preview wrote a snapshot.'
-    Invoke-SyncTest $save @('-Apply')
-    Invoke-SyncTest $save @('-Version','v1.2.1-rc4','-Apply') -ExpectFailure
+    Invoke-SyncTest $save @('-Version','v1.2.1-rc4','-Apply')
     Assert-SyncTest ((Get-FileHash -LiteralPath "$rc3/SHA256.json").Hash -eq $rc3Receipt -and
         [IO.File]::ReadAllText("$fakeHome/$amd") -ceq 'AMD controls' -and
         [IO.File]::ReadAllText("$rc4/$amd") -ceq 'Updated AMD controls' -and
         ![IO.File]::Exists("$rc4/research-orchestrator.routine.json") -and
         ![IO.File]::Exists("$rc4/research-orchestrator.json")) 'RC4 snapshot changed RC3 or included local configuration.'
+    # Saving default RC5 must preserve the installed RC4 and its receipt.
+    Invoke-SyncTest $switch @('-Version','v1.2.1-rc4','-Apply')
+    $rc4Receipt = (Get-FileHash -LiteralPath "$rc4/SHA256.json").Hash
+    $rc5 = "$fakeHome/archive/personal-kit/v1.2.1-rc5"
+    Set-SyncFixture "$repo/$orchestrator" 'Default OpenCode delegation'
+    Invoke-SyncTest $save @('-Version','v1.2.1-rc4','-Apply') -ExpectFailure
+    Invoke-SyncTest $save @('-DryRun')
+    Assert-SyncTest (!(Test-Path -LiteralPath $rc5)) 'RC5 preview wrote a snapshot.'
+    Invoke-SyncTest $save @('-Apply')
+    Invoke-SyncTest $save @('-Version','v1.2.1-rc5','-Apply') -ExpectFailure
+    Assert-SyncTest ((Get-FileHash -LiteralPath "$rc4/SHA256.json").Hash -eq $rc4Receipt -and
+        [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'Updated OpenCode delegation' -and
+        ![IO.File]::Exists("$rc5/research-orchestrator.routine.json") -and
+        ![IO.File]::Exists("$rc5/research-orchestrator.json")) 'RC5 snapshot changed RC4 or included local configuration.'
     $expectedEntries = [ordered]@{
         'v1.2.1-rc2' = 'flash and cross-platform review'
         'v1.2.1-rc3' = 'OpenCode delegation'
         'v1.2.1-rc4' = 'Updated OpenCode delegation'
+        'v1.2.1-rc5' = 'Default OpenCode delegation'
     }
-    foreach ($tag in 'v1.2.1-rc4','v1.2.1-rc3','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc2') {
+    foreach ($tag in 'v1.2.1-rc5','v1.2.1-rc4','v1.2.1-rc3','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc5','v1.2.1-rc2') {
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
         Assert-SyncTest ([IO.File]::Exists("$fakeHome/$amd") -eq ($tag -ne 'v1.2.1-rc2') -and
             [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and

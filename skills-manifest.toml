@@ -13,7 +13,7 @@ install_name = "research-orchestrator"
 source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
-post_install = "Python 3.10+ for bounded delegation and local CSV operations. Set provider order and exclusions in the optional local research-orchestrator.json. Bulk extraction supports XMU Kimi K3.2 Flash. Review routes exclude Flash. Independent reviews exclude prior platforms and model families. Personal DeepSeek Pro is opt-in. Configure credentials, fallback CLIs and local Ollama separately on each machine. Optional AMD OpenCode commands require strict SSH checks and reviewed public or synthetic inputs. See skills/research-orchestrator/references/amd-opencode.md."
+post_install = "Python 3.10+ for bounded delegation and local CSV operations. Set provider order and exclusions in the optional local research-orchestrator.json. Bulk extraction supports XMU Kimi K3.2 Flash. Review routes exclude Flash. Independent reviews exclude prior platforms and model families. Personal DeepSeek Pro is opt-in. Configure credentials, fallback CLIs and local Ollama separately on each machine. Codex considers AMD OpenCode for suitable subtasks in every research project. Delegation requires strict SSH checks and reviewed public or synthetic inputs. See skills/research-orchestrator/references/amd-opencode.md."
 
 [[skill]]
 name = "econ-fin-research-design"

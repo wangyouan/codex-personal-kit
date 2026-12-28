@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Only switch complete installations between verified local snapshots.
 param(
-    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0-rc3','v1.2.0','v1.2.1-rc1','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
+    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0-rc3','v1.2.0','v1.2.1-rc1','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc5','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
@@ -30,6 +30,7 @@ $releases = [ordered]@{
     'v1.2.1-rc2' = $managed
     'v1.2.1-rc3' = $managed
     'v1.2.1-rc4' = $managed
+    'v1.2.1-rc5' = $managed
 }
 
 Assert-KitSnapshotLayout (Join-Path $CodexHome 'archive/personal-kit')
@@ -52,13 +53,13 @@ foreach ($name in ($managed + $legacy)) {
     foreach ($key in $files.psbase.Keys) { $current["$name/$key"] = $files[$key] }
 }
 $matchesRelease = @($snapshots.Keys | Where-Object { Test-KitFileMap $current $snapshots[$_].Files })
-if (!$current.psbase.Count -and $Version -in 'v1.2.0-rc3','formalecon','v1.2.0','v1.2.1-rc1','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4') {
+if (!$current.psbase.Count -and $Version -in 'v1.2.0-rc3','formalecon','v1.2.0','v1.2.1-rc1','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc5') {
     $matchesRelease = @('empty')
 } elseif (!$matchesRelease.Count) {
     throw "Local edits, mixed installation or missing source snapshot in $CodexHome. No changes made."
 }
 Write-Host "Installed: $($matchesRelease -join ', ') -> $Version"
-if ($Version -notin 'v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4') {
+if ($Version -notin 'v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc5') {
     Write-Warning ("Local configuration stays unchanged. If $Version does not support newer models or role lists, " +
         'restore the matching local backups of research-orchestrator.routine.json and research-orchestrator.json ' +
         'before delegating. Do not expand permissions.')

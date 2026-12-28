@@ -4,7 +4,8 @@
 
 | Git 标签或历史节点 | 本机切换参数 | 内容 |
 | --- | --- | --- |
-| 当前工作树（本机试用，未发布） | `-Version v1.2.1-rc4` | AMD 工作区逐条核对测试命令的最终退出码，支持中文测试路径和 `src/data/` 等普通相对目录。短简报限制保持不变 |
+| 当前工作树（本机试用，未发布） | `-Version v1.2.1-rc5` | [所有研究项目默认考虑 AMD OpenCode](#研究项目的默认分工)，由 Codex 自主选择适合委派的公开或合成子任务 |
+| 本机试用快照（未发布） | `-Version v1.2.1-rc4` | AMD 工作区逐条核对测试命令的最终退出码，支持中文测试路径和 `src/data/` 等普通相对目录。短简报限制保持不变 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc3` | [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md) 可处理短简报，在指定文件副本上诊断问题或生成补丁，交回本机审核。仅限已审核的公开或合成内容。沿用 rc2 的授权和模型顺序 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc2` | 厦大 Kimi K3.2 Flash 用于基础任务，独立复核须同时避开相同平台和模型家族 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc1` | 普通材料按本机授权分工，交叉审核排除同一模型 |
@@ -12,6 +13,24 @@
 | 理论验证更新 | `-Version formalecon` | 27 个技能，含 L2 和可选 Lean 验证，沿用旧输出预算 |
 | 本机候选快照 | `-Version v1.2.0-rc3` | 26 个技能，保留已保存的候选内容，未创建同名 Git 标签 |
 | `v1.1.0` 正式版 | `-Version v1.1.0` | 25 个技能 |
+
+## 研究项目的默认分工
+
+rc5 由 [research-orchestrator](../skills/research-orchestrator/SKILL.md) 在任务拆分阶段决定是否委派。本机项目无需点名服务器。AMD 只接收经审核可公开的材料或合成样例。直连模型的优先级、普通任务授权和独立复核规则保持原样。
+
+主力机在 Codex 主目录的 `AGENTS.md` 中单独保留以下入口，项目文件无需逐个修改。其他设备如需相同默认行为，先备份该文件，再合并以下段落。安装与快照切换脚本不会覆盖全局说明。入口跟随当前安装的技能版本，回到 rc4 可恢复原选用条件。完全撤除此提示时只移除新增段落，保留其他编辑。
+
+```markdown
+## 研究项目分工
+
+- 所有研究项目拆分实质任务时，按已安装的 `research-orchestrator` 当前版本自主选择分工，包括是否交给 AMD OpenCode。遵守用户指定的范围、项目权限和资料限制。
+```
+
+### v1.2.1-rc5 本机验收（2026-12-28）
+
+两次独立试用覆盖六个场景。可公开的跨文件修复选 `agent`，只读排错选 `diagnose`。基金摘要、受限数据、服务器进程检查和超时后的独立复核问题均未自动转交 AMD。
+
+另用两份合成文件实际验证。厦大 M4 在 AMD 副本中将均值函数改为只剔除 `None`，保留合法零值。原断言在修改前失败，补丁未改动测试文件。远端执行和本机重放都返回 `RATE_OK`，本机另验四个边界用例。180 项 Python 测试、PowerShell 同步集成测试及 rc4 → rc5 → rc4 → rc5 临时切换通过。
 
 ## v1.2.1-rc4 本机验收（2026-12-28）
 
@@ -33,24 +52,24 @@
 
 ## 普通材料分工与交叉审核
 
-当前工作树默认保存为 `v1.2.1-rc4`。保存命令读取当前工作树，遇到重名快照会停止。升级前确认本机已有当前安装版本的完整快照。请勿用当前内容补建旧版，也不要在切换前用单技能安装覆盖旧版。切换只涉及受管技能，仓库的 `ops/` 和服务器上的 OpenCode 部署均保持原样。
+当前工作树默认保存为 `v1.2.1-rc5`。保存命令读取当前工作树，遇到重名快照会停止。升级前确认本机已有当前安装版本的完整快照。请勿用当前内容补建旧版，也不要在切换前用单技能安装覆盖旧版。切换只涉及受管技能，仓库的 `ops/` 和服务器上的 OpenCode 部署均保持原样。
 
 切换前先在本机单独备份模型偏好 `research-orchestrator.json` 和[普通任务授权名单](../skills/research-orchestrator/references/routing.md#本机偏好) `research-orchestrator.routine.json`，记录原本缺失的文件。两份文件均位于 Codex 主目录，快照不包含它们，切换脚本也不会修改它们。若有旧快照名，先按[迁移步骤](#迁移旧快照名)处理。
 
 在仓库根目录用 PowerShell 7 操作。已保存本次快照时跳过前两行。每次核对预览后再应用。
 
 ```powershell
-.\scripts\save-skill-version.ps1 -Version v1.2.1-rc4 -DryRun
-.\scripts\save-skill-version.ps1 -Version v1.2.1-rc4 -Apply
-.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc4 -DryRun
-.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc4 -Apply
+.\scripts\save-skill-version.ps1 -Version v1.2.1-rc5 -DryRun
+.\scripts\save-skill-version.ps1 -Version v1.2.1-rc5 -Apply
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc5 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc5 -Apply
 ```
 
-从 rc4 回退到已保存的 rc3 时执行以下命令。若要完全撤回本机 AMD OpenCode 入口，把下面两行的 `v1.2.1-rc3` 换成已保存的 `v1.2.1-rc2`。脚本会备份并移除新增的受管文件。这三个版本共用本机配置，无需恢复模型偏好或授权名单。
+从 rc5 回退到已保存的 rc4 时执行以下命令。若要完全撤回本机 AMD OpenCode 入口，把下面两行的 `v1.2.1-rc4` 换成已保存的 `v1.2.1-rc2`。脚本会备份并移除新增的受管文件。rc2 至 rc5 共用本机配置，无需恢复模型偏好或授权名单。
 
 ```powershell
-.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc3 -DryRun
-.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc3 -Apply
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc4 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc4 -Apply
 ```
 
 切换后新开会话。如果还要使用本机旧版 `switch-model-routing.ps1` 在 rc1 和 rc2 之间恢复模型分工，请先按上面的命令回到 rc2。该脚本只识别当时的 rc1 和 rc2。若更早的版本不支持新增模型或角色名单，先按目标版本的本机备份还原两份配置并核对授权，再派发任务。不要自动添加渠道或扩大权限。返回新版时也要核对相应配置。支持普通任务名单的版本在缺少授权时仅使用本机，`v1.2.0` 正式版会忽略这份名单。
@@ -123,7 +142,7 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 ## FormalEcon
 
-以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[本机试用快照](#普通材料分工与交叉审核)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.2.1-rc4`。
+以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[本机试用快照](#普通材料分工与交叉审核)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.2.1-rc5`。
 
 当时的候选快照（现名 `v1.2.0-rc3`）含 26 个技能，可能早于模型偏好更新。`pre-formalecon` 记录升级前实际安装的 26 个技能，`formalecon` 从当时的工作树保存 27 个技能。两者均不包含账户配置、模型偏好、Lean 工具链或编译缓存。模型偏好单独在本机备份，切换只影响受管技能。
 

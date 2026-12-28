@@ -1,4 +1,4 @@
 interface:
   display_name: "研究协作与独立复核"
-  short_description: "按本机授权分工，委派 AMD OpenCode 公开任务并跨平台、跨模型家族复核"
-  default_prompt: "用 $research-orchestrator 按本机授权和角色分工，复核时排除前序平台及模型家族，最后对照原始证据验收。"
+  short_description: "为所有研究项目分工，自主选择 AMD OpenCode 处理适合独立验收的子任务"
+  default_prompt: "用 $research-orchestrator 拆分研究任务，自主选择适合 AMD OpenCode 的公开或合成子任务，按权限执行并对照原始证据验收。"

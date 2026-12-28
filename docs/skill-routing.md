@@ -2,6 +2,8 @@
 
 先看要交付什么，再选对应工具。用户指定的软件、文件、样本、归档位置及停止点优先。一个任务有多个交付时，只在需要的阶段交接。读取说明不启动实证、发送邮件、编辑文库或归档。
 
+所有研究项目，包括本机项目，先由 [research-orchestrator](../skills/research-orchestrator/SKILL.md) 按子任务判断。符合资料要求、能独立验收的跨文件诊断、函数实现和小型测试优先交给 [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md)，无需用户点名。单次文本任务、研究判断和真实数据处理继续走原分工。仅作判断时不连接服务器。
+
 ## 日常入口
 
 | 想做什么 | 首选 | 分界 |

@@ -10,7 +10,7 @@ Use existing SSH access within the current task's authorization. Choose the leas
 ## Choose how to work
 
 - For a live job, file location, server load, dataset inspection or authorized computation, use direct SSH below. Keep real project data and raw logs out of model inputs. An agent's status summary cannot establish the current process state.
-- For AMD OpenCode delegation, use `research-orchestrator` and its [AMD instructions](../research-orchestrator/references/amd-opencode.md). The controllers already check SSH identity before sending input. Use `amd_oc.py` for a short public brief. Use `amd_workspace.py` for read-only diagnostics or bounded edits and offline Python tests in a separate copy of individually cleared public or synthetic files.
+- For AMD OpenCode delegation, follow `research-orchestrator` and its [AMD instructions](../research-orchestrator/references/amd-opencode.md). Codex can select a self-contained subtask from any research project, even when the project is local and the user never mentions AMD. Only connect after selecting a suitable task and reviewing its inputs. The controllers check SSH identity. Use `amd_oc.py` for a short public brief or `amd_workspace.py` for diagnostics, edits and offline Python tests on approved public or synthetic copies.
 - Never give the agent a project path, database, credentials, unrestricted shell or permission to write back. Review its proposed patch locally. Keep regular data transfers and model handoffs separate. If the requested capability is unavailable, report the limitation and stay within the original permissions.
 
 ## Verified connection
