@@ -1,4 +1,4 @@
 interface:
   display_name: "AMD Server Access"
-  short_description: "Access AMD server and locate research datasets"
-  default_prompt: "Use $amdserver-access to verify my AMD server connection and locate the requested data without changing existing files or environments."
+  short_description: "Inspect AMD jobs and data or delegate public work to OpenCode"
+  default_prompt: "Use $amdserver-access to choose direct SSH or a bounded AMD OpenCode task, verify the server and report evidence without changing unrelated work."

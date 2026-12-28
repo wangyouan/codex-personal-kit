@@ -10,7 +10,9 @@ The `main` branch includes [grant tools and editable diagrams](skills/econ-fin-g
 
 On `main`, local snapshot names match the release names. Use `v1.2.0` for the official release and `v1.2.0-rc3` for the earlier candidate. If you saved snapshots with the original v1.2.0 scripts, [migrate the old names](docs/releases.md#迁移旧快照名) before switching.
 
-The [v1.2.1-rc2 trial](docs/releases.md#普通材料分工与交叉审核) adds `routine` for ordinary work, including the author's own unpublished research. Only services on the [local allowlist](skills/research-orchestrator/references/routing.md#本机偏好) can receive those briefs. Highly sensitive data stays local. Pass the actual prior provider IDs to `--independent-of` to exclude both their platforms and their model families, including fallback routes.
+The [v1.2.1-rc4 local trial](docs/releases.md#普通材料分工与交叉审核) includes two [AMD OpenCode commands](skills/research-orchestrator/references/amd-opencode.md). Review all content first and use existing SSH access with strict host key checks. Only public or synthetic inputs qualify. Use `amd_oc.py` for short briefs via XMU and `amd_workspace.py` for diagnostics or proposed patches on copies of selected UTF-8 files. Review patches locally before applying them. The workspace defaults to XMU `mm-m4`. Use SCNet-Max only by explicit request with `--scnet-free-only`. It is never an automatic fallback.
+
+The trial preserves rc2's provider order and `routine` permissions for ordinary work, including the author's own unpublished research. Only services on the [local allowlist](skills/research-orchestrator/references/routing.md#本机偏好) can receive those briefs. Highly sensitive data stays local. For independent review, pass the actual prior provider IDs to `delegate.py --independent-of` to exclude both their platforms and their model families, including fallback routes. SCNet-Max has no verified model family for this check.
 
 ### Verify the theory examples
 

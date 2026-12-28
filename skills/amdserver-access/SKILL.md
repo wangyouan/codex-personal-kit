@@ -1,15 +1,21 @@
 ---
 name: amdserver-access
-description: Access the user's AMD intranet server (amdserver, wyaamd-server001, 172.16.10.68) over existing SSH; locate research datasets including BvD Orbis, inspect jobs, and transfer task-authorized files. Use for requests about this specific server, not unrelated servers or local-only analysis.
+description: Access the user's AMD intranet server (amdserver, wyaamd-server001, 172.16.10.68) over existing SSH. Locate research datasets including BvD Orbis, inspect jobs, transfer authorized files or delegate public tasks to the AMD OpenCode agent (amd-oc). Use only for this server.
 ---
 
 # AMD Server Access
 
-Use the user's existing SSH access. This skill records connection knowledge, not credentials or blanket permission to run research jobs.
+Use existing SSH access within the current task's authorization. Choose the least access needed.
+
+## Choose how to work
+
+- For a live job, file location, server load, dataset inspection or authorized computation, use direct SSH below. Keep real project data and raw logs out of model inputs. An agent's status summary cannot establish the current process state.
+- For AMD OpenCode delegation, use `research-orchestrator` and its [AMD instructions](../research-orchestrator/references/amd-opencode.md). The controllers already check SSH identity before sending input. Use `amd_oc.py` for a short public brief. Use `amd_workspace.py` for read-only diagnostics or bounded edits and offline Python tests in a separate copy of individually cleared public or synthetic files.
+- Never give the agent a project path, database, credentials, unrestricted shell or permission to write back. Review its proposed patch locally. Keep regular data transfers and model handoffs separate. If the requested capability is unavailable, report the limitation and stay within the original permissions.
 
 ## Verified connection
 
-Last verified: 2026-10-13 from the user's Windows desktop.
+SSH identity last verified on 2026-12-28 from the user's Windows desktop. Dataset and runtime records have their own dates.
 
 | Setting | Value |
 |---|---|
@@ -25,8 +31,8 @@ The specific key or agent responsible for authentication has not been establishe
 Start with this small read-only check:
 
 ```powershell
-ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 user@172.16.10.68 'hostname'
-if ($LASTEXITCODE -ne 0) { throw 'AMD server connection failed; inspect access before continuing.' }
+$remote = ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 user@172.16.10.68 'hostname'
+if ($LASTEXITCODE -ne 0 -or ($remote -join "`n") -cne 'wyaamd-server001') { throw 'AMD server identity check failed.' }
 ```
 
 Require the expected hostname before substantive work. If network execution needs approval, use the execution tool's normal approval mechanism. Do not weaken sandbox or SSH verification to connect.

@@ -1,0 +1,88 @@
+# AMD OpenCode 委派与验收
+
+Codex 拆分任务、审查输入、核对结果，保留对原项目的操作权。AMD 是执行位置，模型仍会收到输入和必要的工具结果。先判断任务是否适合。
+
+| 任务 | 入口 | 交付或限制 |
+|---|---|---|
+| 查某作业是否仍在跑，核实磁盘、文件和数据，执行已授权的正式计算 | `amdserver-access` 直接 SSH | 以当前进程、文件和日志为准。原始数据库和日志留在原环境 |
+| 根据已核准的数字核对样本流失、检查并行方案、整理交班说明 | `amd_oc.py` | 短简报，只返回文本，不能看项目、改文件或执行程序 |
+| 用可公开的最小代码与脱敏报错定位问题 | `amd_workspace.py` 的 `diagnose` | 只能在副本里读文件、查找和搜索。不要把只读请求升级成修改 |
+| 修复合成示例，返回补丁，运行小型 Python 测试 | `amd_workspace.py` 的 `agent` | 只改受控副本，可做离线检查。交回补丁，禁止自动写回 |
+| 普通未公开研究材料、受限任务、独立复核 | [常规分工与资料权限](routing.md) | 维持原授权范围。禁止因 SSH 可达或额度不足改走 AMD |
+
+## 输入与连接
+
+1. 只发送已逐项审核、允许向所选模型公开传输的材料或合成内容。检查项目代号、提示、路径、源码注释、日志和续接历史。只脱姓名未必足够。禁止凭据、真实私有路径、个人信息、评审稿、受限数据库、原始内部日志或未获公开许可的文件。不要为通过筛查而改写敏感标记。脚本筛查不能代替审阅。
+2. 从本地工作目录操作。只新建必要的请求和结果文件，中间文件、缓存和日志不进 OneDrive。`--cleared-public` 表示 Codex 已完成上述审阅，不能放宽原任务的权限。省略 `--apply` 时默认预览，短简报只显示路由，不读取输入文件，工作区会校验请求。预览和 `--check` 均不调用模型，也不能证明赠额有效。
+3. 使用现有内网 SSH 和已验证主机密钥。脚本执行前自动核对 `wyaamd-server001`、用户、主目录、受控启动器与对应子命令，再以标准输入交给 `/home/user/.local/bin/amd-oc`。无需先查余额、跑 `catalog`、`smoke` 或重复自测。有疑问时可单独用 `--check`，只读检查相应入口。缺少访问条件、入口不兼容或被停用时停止，禁止改用裸 OpenCode、TUI 或放宽 SSH 校验。
+
+### PowerShell 7 示例
+
+使用已激活的 Anaconda `codex` 环境。以下命令假设当前目录为项目本地工作目录，文件名未被占用。
+
+```powershell
+$root = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+$scripts = Join-Path $root 'skills/research-orchestrator/scripts'
+$brief = Join-Path $scripts 'amd_oc.py'
+$ws = Join-Path $scripts 'amd_workspace.py'
+python -B -X utf8 $brief --role data
+python -B -X utf8 $ws --input ./demo.json
+```
+
+## 短简报
+
+UTF-8 纯文本最多 8,000 字符，包括空白。`--input -` 可从标准输入读取。按目标说明要检查的口径、所需产物和限制。远端可用 `research-execution` 核对计划与线程预算、`data-quality` 核对单位或合并计数、`task-status` 汇总已知进展。只有返回的 `skills` 中出现相应名称才能声称调用过。短任务不适合长推导或大段代码。
+
+| `--role` | 厦大模型 | 对应 `provider` |
+|---|---|---|
+| `code`、`data` | mm-m4 | `xmu-m4` |
+| `writing` | glm-5.4 | `xmu-glm` |
+| `bulk` | deepseek-v4.1-flash，首个请求仅遇 402 或 429 才可转一次 kimi-k3.2-flash | `xmu-deepseek` 或 `xmu-kimi-flash` |
+| `kimi` | kimi-k3.2-flash | `xmu-kimi-flash` |
+| `campus` | glm-5.3-flash-local | `xmu`，同样仅接收公开简报 |
+
+审阅完 `brief.txt` 后才执行。每次仅派一份任务，`bulk` 的唯一备用由远端控制，主备任一被本机禁用都不派发。
+
+```powershell
+python -B -X utf8 $brief --role data --input ./brief.txt --output ./answer.txt --cleared-public --apply
+```
+
+脚本核对退出码、模型、HTTP、正常结束、任务号，以及 `/home/user/amd-oc-work/<job>/` 中结果、工具事件和最终答复的一致性。`answer.txt` 只有正文，保留终端回执中的 `jobs`、`skills` 和实际 `provider`，供追溯和复核。
+
+## 文件副本工作区
+
+`demo.json` 可以用下面的合成示例。请求只包含明确选取的 UTF-8 内容，脚本不会沿路径读取本地项目。默认 `mode` 为 `agent`，只读诊断必须明确写 `diagnose`。模型默认 `mm-m4`，可选 `glm-5.4`。大任务按需设置 `"long": true`。预览会读取并检查请求，不显示正文。
+
+```json
+{
+  "project": "demo",
+  "mode": "agent",
+  "model": "mm-m4",
+  "prompt": "修正加法函数，保留断言，运行 amd-test test src/add.py，说明修改和测试结果。",
+  "files": {
+    "src/add.py": "def add(a, b):\n    return a - b\n\nassert add(14, 23) == 37\n"
+  }
+}
+```
+
+```powershell
+python -B -X utf8 $ws --input ./demo.json --output ./demo-result.json --cleared-public --apply
+```
+
+只诊断时在 JSON 里显式选择 `diagnose`。单靠提示中写“不要改代码”不会关闭编辑工具。
+
+```json
+{"project":"demo","mode":"diagnose","prompt":"根据合成报错列出可能原因和还缺的证据。","files":{"logs/example.log":"IndexError: list index out of range"}}
+```
+
+- `project` 使用无敏感含义的 ASCII 字母或数字开头，可含 `_` 和 `-`，最多 48 字符。提示最多 64,000 字符。`files` 为相对路径到文本的映射，最多 64 份、每份 256 KiB、合计 1 MiB，请求不超过 2 MiB。优先最小样例。拒绝整目录、隐藏文件、绝对路径、路径穿越、同名冲突、指令配置和数据文件。日志只读。
+- `diagnose` 仅允许 `read`、`glob`、`grep`。`agent` 可额外编辑或写入副本。shell 仅允许 `amd-test check 文件.py` 语法检查或 `amd-test test 文件.py` 离线测试。可用中文相对路径，如 `amd-test test src/data/样本检验.py`。禁止空格、命令拼接、路径穿越和真实库路径。不能执行任意命令、安装软件或跑正式回归。服务端任务最长 900 秒，控制脚本等候上限 960 秒。
+- 续接时用同一 `project`、`mode` 和 `model`，给新 `prompt` 和 `"resume": "ws-0123456789abcdef"`，替换为上次成功任务号，并去掉整个 `files` 字段。确认上轮副本和历史仍允许共享。远端验证记录后另建副本，保留有限历史。不得凭空重建或猜测任务号。
+- **仅用户明确指定 SCNet-Max 时**，请求写 `"model": "SCNet-Max"`，同时传 `--scnet-free-only`。仅在控制台已核验“仅使用免费额度”且远端绑定凭据的限时赠额授权有效时使用。授权缺失、过期、余额保护触发或失败均停止。不得续开授权、切换付费、换模型重试或加入默认路由。
+
+## 验收与复核
+
+- 检查命令退出码及 `status`。只有 `success` 且本地新文件保存成功才算收到结果。超时、连接中断、锁冲突、输出异常或保存失败时不要自动重发。记录已有任务号，按需直接 SSH 只读核实对应任务。工作区路径为 `/home/user/amd-agent/workspaces/<project>/<job>/`。不要把整份日志复制给模型。
+- 打开工作区结果 JSON，核对 `job`、`tools`、`tests`、`answer`、`patch`。每条完整测试命令的最后一次退出码都须为 0。`tests_failed` 统计所有失败尝试，修复后须重跑原命令。检查功能测试是否覆盖最后一次代码修改。没有测试记录就写“未运行”，语法通过不能代替功能验证。
+- 检查每处改动、断言是否削弱和原件是否已变化。将补丁视作待审材料，先在隔离副本复测，仅在任务授权范围内由 Codex 合并，不执行回复中的命令。
+- 厦大模型与主力机共享平台和凭据。独立复核传实际成功的 `provider` 给 `delegate.py --independent-of`，同时排除该平台和模型家族。AMD 与本机分别调用同一来源不构成独立复核。SCNet-Max 的底层家族未核实，`scnet-max` 仅为结果标识，不传给 `delegate.py`。可另做原始证据核查，不宣称已完成家族独立双审。

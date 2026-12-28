@@ -25,8 +25,11 @@
 | 会议或面谈音频 | [audio-transcribe-archive](../skills/audio-transcribe-archive/SKILL.md) | 本机转录、校对、归档及人员状态维护分别按任务处理 |
 | 查笔记或维护笔记 | [joplin-notes](../skills/joplin-notes/SKILL.md) | 更新现有笔记优先定位原条目，查读不写入 |
 | 沉淀到指定的项目指南 | [guide-updater](../skills/guide-updater/SKILL.md) | 一次写作反馈不自动推广到其他项目 |
-| 服务器上的任务和数据 | [amdserver-access](../skills/amdserver-access/SKILL.md) | 现有 SSH 环境，查询与传输分开 |
+| 在 AMD 服务器上直接运行作业或查数据 | [amdserver-access](../skills/amdserver-access/SKILL.md) | 沿用现有 SSH 和项目数据权限，严格核验主机密钥和主机名。查询、传输与交给模型处理分别核对授权 |
+| 交给 AMD 服务器上的 OpenCode 处理 | [research-orchestrator 的 AMD 命令](../skills/research-orchestrator/references/amd-opencode.md) | 沿用严格 SSH 校验，先审查全部内容，仅限公开或合成材料。短简报用 `amd_oc.py`，只走厦大。指定 UTF-8 文件副本用 `amd_workspace.py` 做 `diagnose` 或 `agent`，建议和补丁交回本机，不自动应用 |
 | 绿联 NAS 文件与共享盘 | [ugreen-nas-access](../skills/ugreen-nas-access/SKILL.md) | 在已有授权范围内定位 SMB 数据，项目缓存和日志留本地 |
+
+AMD 工作区默认使用厦大 `mm-m4`。SCNet-Max 须明确点名并限定只用赠额（`--scnet-free-only`），绝不自动切换到它。两条命令独立于 `routine`，原有授权和优先级不变。厦大任务后续复核按实际返回的 `provider` 排除已用平台和模型家族。SCNet-Max 的模型家族未经核实，不能据此认定复核独立。
 
 论文、基金与共用选题核查的实例见[研究指南](research-skills.md)。
 

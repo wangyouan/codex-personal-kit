@@ -196,8 +196,8 @@ source_path = "skills/get-review-theme"
     $switch = 'switch-skill-version'
     $save = 'save-skill-version'
     $snapshot = Join-Path $fakeHome 'archive/personal-kit'
-    $baseline = @('shared','nsfc-old')
-    $previous = @('shared','econ-fin-empirical','econ-fin-grants','econ-fin-research-design')
+    $baseline = @('shared','amdserver-access','nsfc-old')
+    $previous = @('shared','amdserver-access','econ-fin-empirical','econ-fin-grants','econ-fin-research-design')
     $latest = $previous + 'research-orchestrator'
     foreach ($name in $latest) { Set-SyncFixture "$repo/skills/$name/SKILL.md" "$name v1.2.0-rc3" }
     $rows = foreach ($name in $latest + 'nsfc-old') {
@@ -351,7 +351,7 @@ source_path = "skills/get-review-theme"
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'long output budgets' -and
         [IO.File]::ReadAllText($policy) -ceq '{"providers":["xmu-m4"]}') 'Rollback changed policy or stable snapshot.'
 
-    # The new default saves RC2 beside RC1. Neither version owns machine-local authorization or preferences.
+    # Save RC2 explicitly beside RC1. Neither version owns machine-local authorization or preferences.
     $flash = @('-Version','v1.2.1-rc2','-Apply')
     $preferences = "$fakeHome/research-orchestrator.json"
     $localOrder = '{"public":{"bulk":["xmu-kimi-flash"]}}'
@@ -360,9 +360,9 @@ source_path = "skills/get-review-theme"
     Set-SyncFixture $policy $localPolicy
     Set-SyncFixture "$repo/$orchestrator" 'flash and cross-platform review'
     $rc2 = "$fakeHome/archive/personal-kit/v1.2.1-rc2"
-    Invoke-SyncTest $save @('-DryRun')
+    Invoke-SyncTest $save @('-Version','v1.2.1-rc2','-DryRun')
     Assert-SyncTest (!(Test-Path -LiteralPath $rc2)) 'RC2 preview wrote a snapshot.'
-    Invoke-SyncTest $save @('-Apply')
+    Invoke-SyncTest $save $flash
     Assert-SyncTest ([IO.File]::ReadAllText("$rc2/$orchestrator") -ceq 'flash and cross-platform review' -and
         ![IO.File]::Exists("$rc2/research-orchestrator.routine.json") -and
         ![IO.File]::Exists("$rc2/research-orchestrator.json")) 'RC2 snapshot mismatch.'
@@ -376,14 +376,65 @@ source_path = "skills/get-review-theme"
             [IO.File]::ReadAllText($preferences) -ceq $localOrder -and
             [IO.File]::ReadAllText($policy) -ceq $localPolicy) "Incorrect content or altered local configuration for $tag."
     }
+    # RC3 adds a file to an existing skill. Rollback must remove it without touching RC2 policy.
+    $amd = 'skills/amdserver-access/references/fixture-opencode.md'
+    $rc3 = "$fakeHome/archive/personal-kit/v1.2.1-rc3"
+    $openCode = @('-Version','v1.2.1-rc3','-Apply')
+    Set-SyncFixture "$repo/$amd" 'AMD controls'
+    Set-SyncFixture "$repo/$orchestrator" 'OpenCode delegation'
+    Invoke-SyncTest $save @('-Version','v1.2.1-rc3','-DryRun')
+    Assert-SyncTest (!(Test-Path -LiteralPath $rc3)) 'RC3 preview wrote a snapshot.'
+    Invoke-SyncTest $save $openCode
+    Invoke-SyncTest $save $openCode -ExpectFailure
+    Assert-SyncTest ([IO.File]::Exists("$rc3/$amd") -and ![IO.File]::Exists("$rc2/$amd") -and
+        ![IO.File]::Exists("$rc3/research-orchestrator.routine.json") -and
+        ![IO.File]::Exists("$rc3/research-orchestrator.json")) 'RC3 snapshot scope mismatch.'
+    Invoke-SyncTest $switch $openCode
+    Set-SyncFixture "$fakeHome/$amd" 'local edit'
+    Invoke-SyncTest $switch $flash -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$amd") -ceq 'local edit' -and
+        [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'OpenCode delegation') 'RC2 rollback lost a local edit.'
+    Set-SyncFixture "$fakeHome/$amd" 'AMD controls'
+
+    # Save RC4 beside an installed RC3 and verify that neither snapshot can be replaced.
+    $rc4 = "$fakeHome/archive/personal-kit/v1.2.1-rc4"
+    $rc3Receipt = (Get-FileHash -LiteralPath "$rc3/SHA256.json").Hash
+    Set-SyncFixture "$repo/$amd" 'Updated AMD controls'
+    Set-SyncFixture "$repo/$orchestrator" 'Updated OpenCode delegation'
+    Invoke-SyncTest $save $openCode -ExpectFailure
+    Invoke-SyncTest $save @('-DryRun')
+    Assert-SyncTest (!(Test-Path -LiteralPath $rc4)) 'RC4 preview wrote a snapshot.'
+    Invoke-SyncTest $save @('-Apply')
+    Invoke-SyncTest $save @('-Version','v1.2.1-rc4','-Apply') -ExpectFailure
+    Assert-SyncTest ((Get-FileHash -LiteralPath "$rc3/SHA256.json").Hash -eq $rc3Receipt -and
+        [IO.File]::ReadAllText("$fakeHome/$amd") -ceq 'AMD controls' -and
+        [IO.File]::ReadAllText("$rc4/$amd") -ceq 'Updated AMD controls' -and
+        ![IO.File]::Exists("$rc4/research-orchestrator.routine.json") -and
+        ![IO.File]::Exists("$rc4/research-orchestrator.json")) 'RC4 snapshot changed RC3 or included local configuration.'
+    $expectedEntries = [ordered]@{
+        'v1.2.1-rc2' = 'flash and cross-platform review'
+        'v1.2.1-rc3' = 'OpenCode delegation'
+        'v1.2.1-rc4' = 'Updated OpenCode delegation'
+    }
+    foreach ($tag in 'v1.2.1-rc4','v1.2.1-rc3','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc2') {
+        Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
+        Assert-SyncTest ([IO.File]::Exists("$fakeHome/$amd") -eq ($tag -ne 'v1.2.1-rc2') -and
+            [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
+            [IO.File]::ReadAllText($preferences) -ceq $localOrder -and
+            [IO.File]::ReadAllText($policy) -ceq $localPolicy) "Incorrect AMD controls or configuration for $tag."
+    }
+    Assert-SyncBackup $fakeHome $amd 'AMD controls'
+    Assert-SyncBackup $fakeHome $amd 'Updated AMD controls'
     $sourceHome = $fakeHome
-    $fakeHome = Join-Path $temp 'fresh RC2'
-    [void][IO.Directory]::CreateDirectory("$fakeHome/archive/personal-kit")
-    Copy-Item -LiteralPath $rc2 -Destination "$fakeHome/archive/personal-kit/v1.2.1-rc2" -Recurse
-    Invoke-SyncTest $switch $flash
-    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'flash and cross-platform review' -and
-        ![IO.File]::Exists("$fakeHome/research-orchestrator.routine.json") -and
-        ![IO.File]::Exists("$fakeHome/research-orchestrator.json")) 'RC2 fresh install changed local authorization.'
+    foreach ($tag in $expectedEntries.Keys) {
+        $fakeHome = Join-Path $temp "fresh $tag"
+        [void][IO.Directory]::CreateDirectory("$fakeHome/archive/personal-kit")
+        Copy-Item -LiteralPath "$sourceHome/archive/personal-kit/$tag" -Destination "$fakeHome/archive/personal-kit/$tag" -Recurse
+        Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
+        Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
+            ![IO.File]::Exists("$fakeHome/research-orchestrator.routine.json") -and
+            ![IO.File]::Exists("$fakeHome/research-orchestrator.json")) "Fresh install changed local authorization for $tag."
+    }
 
     # Recreate the old pair of snapshot names in a separate profile.
     $fakeHome = Join-Path $temp 'legacy version names'

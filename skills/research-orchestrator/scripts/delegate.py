@@ -192,6 +192,11 @@ def _brief(path):
     text = data.decode("utf-8-sig").replace("\r\n", "\n").strip()
     if not text or len(data) > MAX_BYTES or "\0" in text:
         raise ValueError
+    _reject_account_prefix(text)
+    return text
+
+
+def _reject_account_prefix(text):
     # RC2 prefixed stdin with a JSON object. Mentions in source code are fine.
     if text.startswith("{"):
         try:
@@ -200,7 +205,6 @@ def _brief(path):
             prefix = None
         if isinstance(prefix, dict) and {"as_of", "personal", "wallet", "group"} <= prefix.keys():
             raise ValueError
-    return text
 
 
 def _diagnose(routes):

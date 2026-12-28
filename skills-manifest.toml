@@ -13,7 +13,7 @@ install_name = "research-orchestrator"
 source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
-post_install = "Python 3.10+ for bounded delegation and local CSV operations. Set provider order and exclusions in the optional local research-orchestrator.json. Bulk extraction supports XMU Kimi K3.2 Flash. Review routes exclude Flash. Independent reviews exclude prior platforms and model families. Personal DeepSeek Pro is opt-in. Configure credentials, fallback CLIs and local Ollama separately on each machine."
+post_install = "Python 3.10+ for bounded delegation and local CSV operations. Set provider order and exclusions in the optional local research-orchestrator.json. Bulk extraction supports XMU Kimi K3.2 Flash. Review routes exclude Flash. Independent reviews exclude prior platforms and model families. Personal DeepSeek Pro is opt-in. Configure credentials, fallback CLIs and local Ollama separately on each machine. Optional AMD OpenCode commands require strict SSH checks and reviewed public or synthetic inputs. See skills/research-orchestrator/references/amd-opencode.md."
 
 [[skill]]
 name = "econ-fin-research-design"
@@ -167,7 +167,7 @@ source_repo = "wangyouan/codex-personal-kit"
 source_ref = "main"
 exportable = true
 dependencies = "OpenSSH client; authorized private-network route and local SSH authentication."
-post_install = "Configure authorized LAN/VPN routing and SSH authentication on each computer; verify the expected server hostname. Never synchronize SSH keys or credentials."
+post_install = "For direct SSH jobs, verify the authorized LAN/VPN route, host key, hostname and project data permissions. Keep SSH keys and credentials local. For AMD OpenCode delegation use research-orchestrator."
 
 [[skill]]
 name = "chinese-email-writing"
