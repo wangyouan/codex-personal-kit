@@ -59,7 +59,7 @@ python -B -X utf8 $brief --role data --input ./brief.txt --output ./answer.txt -
 
 ## 文件副本工作区
 
-`demo.json` 可以用下面的合成示例。请求只包含明确选取的 UTF-8 内容，脚本不会沿路径读取本地项目。默认 `mode` 为 `agent`，只读诊断必须明确写 `diagnose`。模型默认 `mm-m4`，可选 `glm-5.4`。大任务按需设置 `"long": true`。预览会读取并检查请求，不显示正文。
+`demo.json` 可以用下面的合成示例。请求只包含明确选取的 UTF-8 内容，脚本不会沿路径读取本地项目。默认 `mode` 为 `agent`，只读诊断必须明确写 `diagnose`。新任务由 Codex 选模型。明确可测的小型实现和测试优先考虑[仅用赠额的 SCNet-Max](#免费额度保护)，复杂跨文件排查用 `mm-m4`，中文日志分析可用 `glm-5.4`。省略模型时脚本仍用 `mm-m4`。大任务按需设置 `"long": true`。预览会读取并检查请求，不显示正文。
 
 ```json
 {
@@ -86,11 +86,24 @@ python -B -X utf8 $ws --input ./demo.json --output ./demo-result.json --cleared-
 - `project` 使用无敏感含义的 ASCII 字母或数字开头，可含 `_` 和 `-`，最多 48 字符。提示最多 64,000 字符。`files` 为相对路径到文本的映射，最多 64 份、每份 256 KiB、合计 1 MiB，请求不超过 2 MiB。优先最小样例。拒绝整目录、隐藏文件、绝对路径、路径穿越、同名冲突、指令配置和数据文件。日志只读。
 - `diagnose` 仅允许 `read`、`glob`、`grep`。`agent` 可额外编辑或写入副本。shell 仅允许 `amd-test check 文件.py` 语法检查或 `amd-test test 文件.py` 离线测试。可用中文相对路径，如 `amd-test test src/data/样本检验.py`。禁止空格、命令拼接、路径穿越和真实库路径。不能执行任意命令、安装软件或跑正式回归。服务端任务最长 900 秒，控制脚本等候上限 960 秒。
 - 续接时用同一 `project`、`mode` 和 `model`，给新 `prompt` 和 `"resume": "ws-0123456789abcdef"`，替换为上次成功任务号，并去掉整个 `files` 字段。确认上轮副本和历史仍允许共享。远端验证记录后另建副本，保留有限历史。不得凭空重建或猜测任务号。
-- **仅用户明确指定 SCNet-Max 时**，请求写 `"model": "SCNet-Max"`，同时传 `--scnet-free-only`。仅在控制台已核验“仅使用免费额度”且远端绑定凭据的限时赠额授权有效时使用。授权缺失、过期、余额保护触发或失败均停止。不得续开授权、切换付费、换模型重试或加入默认路由。
+
+## 免费额度保护
+
+SCNet-Max 可由 Codex 在派发前主动选择，无需用户逐次指定。AMD 上仅限工作区，不加入短简报、`delegate.py`、普通任务授权名单或自动备用链。续接沿用上次模型和资料权限。单次公开文本任务可优先[主力机直连](scnet-direct.md)，同一账户的赠额不能重复分配。AMD 不使用 SCNet 的 GLM-5.3-Flash。
+
+1. 仅在[控制台](https://www.scnet.cn/ui/console/index.html#/llm/free-credit)已核验该账号 SCNet-Max 的“仅使用免费额度”开关、尚有赠额且 AMD 限时授权有效时使用。平台开关负责防止扣款，远端账本按凭据、期限和剩余预算逐次拦截。账本并非实时平台余额，不能检测其他客户端关闭开关。账号、开关或状态存疑时暂停，核实后再用。不能按每日标称额度推断可用量。
+2. 由 Codex 在请求中明确写 `"model":"SCNet-Max"` 并在预览和执行时都加 `--scnet-free-only`。脚本不会仅凭标志推测模型。`--apply` 仍需 `--cleared-public`。例中 `public-check.json` 是仅包含已审核样例的独立请求，两行分别用于离线预览和一次实际委派。
+
+   ```powershell
+   python -B -X utf8 $ws --input ./public-check.json --scnet-free-only
+   python -B -X utf8 $ws --input ./public-check.json --output ./public-check-result.json --cleared-public --scnet-free-only --apply
+   ```
+
+3. 缺少授权、过期、赠额不足、认证或服务异常一律停止本任务的远端请求。禁止付费、Token Plan、其他 SCNet 型号、自动续额、改账本或换模型重发。可在原权限内本机接手。若事先已知通道不可用，新任务按原有权限另行选择。指定仅用 SCNet-Max 的任务不得转交其他平台。新赠额不自动延长旧授权。
 
 ## 验收与复核
 
 - 检查命令退出码及 `status`。只有 `success` 且本地新文件保存成功才算收到结果。超时、连接中断、锁冲突、输出异常或保存失败时不要自动重发。记录已有任务号，按需直接 SSH 只读核实对应任务。工作区路径为 `/home/user/amd-agent/workspaces/<project>/<job>/`。不要把整份日志复制给模型。
 - 打开工作区结果 JSON，核对 `job`、`tools`、`tests`、`answer`、`patch`。每条完整测试命令的最后一次退出码都须为 0。`tests_failed` 统计所有失败尝试，修复后须重跑原命令。检查功能测试是否覆盖最后一次代码修改。没有测试记录就写“未运行”，语法通过不能代替功能验证。
 - 检查每处改动、断言是否削弱和原件是否已变化。将补丁视作待审材料，先在隔离副本复测，仅在任务授权范围内由 Codex 合并，不执行回复中的命令。
-- 厦大模型与主力机共享平台和凭据。独立复核传实际成功的 `provider` 给 `delegate.py --independent-of`，同时排除该平台和模型家族。AMD 与本机分别调用同一来源不构成独立复核。SCNet-Max 的底层家族未核实，`scnet-max` 仅为结果标识，不传给 `delegate.py`。可另做原始证据核查，不宣称已完成家族独立双审。
+- 厦大模型与主力机共享平台和凭据。独立复核传实际成功的 `provider` 给 `delegate.py --independent-of`，同时排除该平台和模型家族。AMD 与本机分别调用同一来源不构成独立复核。SCNet-Max 的底层家族未核实，传入 `scnet-max` 会返回 `no_route`。可另做原始证据核查，不宣称已完成家族独立双审。

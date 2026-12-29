@@ -1,6 +1,6 @@
 # 直接派发与错误切换
 
-本页适用于 `delegate.py`。所有研究项目先由 Codex 判断是否有适合[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。只有确定可公开或合成的材料才能进入工作区。常规模型顺序仅用于直接调用，不将 AMD、OpenCode 或 SCNet-Max 写入模型名单。
+本页适用于 `delegate.py`。所有研究项目先由 Codex 判断是否有适合[主力机直连 SCNet](scnet-direct.md)或[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。两条路径仅接收审核过的公开内容或合成样例。SCNet 只用赠额，失败即停。`scnet-max` 与 `scnet-glm-flash` 仅供 `disabled` 和 `--independent-of` 使用，不加入常规目的地、`routine` 或备用链。前者家族未知时停止独立审核，后者排除 GLM 家族。
 
 ## 资料权限
 

@@ -34,7 +34,7 @@ function Assert-SyncBackup([string]$Root, [string]$Relative, [string]$Original) 
 
 $saved = @{}
 foreach ($key in 'GIT_ALLOW_PROTOCOL', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0',
-                'CODEX_HOME', 'USERPROFILE', 'HOME') {
+                'CODEX_HOME', 'USERPROFILE', 'HOME', 'LOCALAPPDATA') {
     $saved[$key] = [Environment]::GetEnvironmentVariable($key)
 }
 $temp = [IO.Directory]::CreateTempSubdirectory('kit-sync-test-').FullName
@@ -396,49 +396,67 @@ source_path = "skills/get-review-theme"
         [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'OpenCode delegation') 'RC2 rollback lost a local edit.'
     Set-SyncFixture "$fakeHome/$amd" 'AMD controls'
 
-    # Save RC4 beside an installed RC3 and verify that neither snapshot can be replaced.
-    $rc4 = "$fakeHome/archive/personal-kit/v1.2.1-rc4"
-    $rc3Receipt = (Get-FileHash -LiteralPath "$rc3/SHA256.json").Hash
-    Set-SyncFixture "$repo/$amd" 'Updated AMD controls'
-    Set-SyncFixture "$repo/$orchestrator" 'Updated OpenCode delegation'
-    Invoke-SyncTest $save $openCode -ExpectFailure
-    Invoke-SyncTest $save @('-Version','v1.2.1-rc4','-DryRun')
-    Assert-SyncTest (!(Test-Path -LiteralPath $rc4)) 'RC4 preview wrote a snapshot.'
-    Invoke-SyncTest $save @('-Version','v1.2.1-rc4','-Apply')
-    Assert-SyncTest ((Get-FileHash -LiteralPath "$rc3/SHA256.json").Hash -eq $rc3Receipt -and
-        [IO.File]::ReadAllText("$fakeHome/$amd") -ceq 'AMD controls' -and
-        [IO.File]::ReadAllText("$rc4/$amd") -ceq 'Updated AMD controls' -and
-        ![IO.File]::Exists("$rc4/research-orchestrator.routine.json") -and
-        ![IO.File]::Exists("$rc4/research-orchestrator.json")) 'RC4 snapshot changed RC3 or included local configuration.'
-    # Saving default RC5 must preserve the installed RC4 and its receipt.
-    Invoke-SyncTest $switch @('-Version','v1.2.1-rc4','-Apply')
-    $rc4Receipt = (Get-FileHash -LiteralPath "$rc4/SHA256.json").Hash
-    $rc5 = "$fakeHome/archive/personal-kit/v1.2.1-rc5"
-    Set-SyncFixture "$repo/$orchestrator" 'Default OpenCode delegation'
-    Invoke-SyncTest $save @('-Version','v1.2.1-rc4','-Apply') -ExpectFailure
-    Invoke-SyncTest $save @('-DryRun')
-    Assert-SyncTest (!(Test-Path -LiteralPath $rc5)) 'RC5 preview wrote a snapshot.'
-    Invoke-SyncTest $save @('-Apply')
-    Invoke-SyncTest $save @('-Version','v1.2.1-rc5','-Apply') -ExpectFailure
-    Assert-SyncTest ((Get-FileHash -LiteralPath "$rc4/SHA256.json").Hash -eq $rc4Receipt -and
-        [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'Updated OpenCode delegation' -and
-        ![IO.File]::Exists("$rc5/research-orchestrator.routine.json") -and
-        ![IO.File]::Exists("$rc5/research-orchestrator.json")) 'RC5 snapshot changed RC4 or included local configuration.'
+    # Keep prior snapshots immutable. Only the latest trial uses the default save name.
     $expectedEntries = [ordered]@{
         'v1.2.1-rc2' = 'flash and cross-platform review'
         'v1.2.1-rc3' = 'OpenCode delegation'
         'v1.2.1-rc4' = 'Updated OpenCode delegation'
         'v1.2.1-rc5' = 'Default OpenCode delegation'
+        'v1.2.1-rc6' = 'Free-only SCNet-Max selection'
+        'v1.2.1-rc7' = 'Direct SCNet with model-specific free budgets'
     }
-    foreach ($tag in 'v1.2.1-rc5','v1.2.1-rc4','v1.2.1-rc3','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc5','v1.2.1-rc2') {
+    $archive = "$fakeHome/archive/personal-kit"
+    $previousTag = 'v1.2.1-rc3'
+    $direct = 'skills/research-orchestrator/scripts/fixture_scnet.py'
+    # The grant files are per-device state, outside the managed Codex tree.
+    $env:LOCALAPPDATA = Join-Path $env:USERPROFILE 'AppData/Local'
+    $grants = Join-Path $env:LOCALAPPDATA 'SCNet'
+    Set-SyncFixture "$grants/scnet-max.grant" 'max reserved'
+    Set-SyncFixture "$grants/scnet-glm-flash.grant" 'flash reserved'
+    Set-SyncFixture "$repo/$amd" 'Updated AMD controls'
+    $trials = @($expectedEntries.Keys | Select-Object -Skip 2)
+    foreach ($tag in $trials) {
+        $receipt = "$archive/$previousTag/SHA256.json"
+        $receiptHash = (Get-FileHash -LiteralPath $receipt).Hash
+        $installedAmd = [IO.File]::ReadAllText("$fakeHome/$amd")
+        Set-SyncFixture "$repo/$orchestrator" $expectedEntries[$tag]
+        Invoke-SyncTest $save @('-Version',$previousTag,'-Apply') -ExpectFailure
+        $options = @()
+        if ($tag -ne $trials[-1]) { $options = @('-Version',$tag) }
+        if ($tag -eq 'v1.2.1-rc7') { Set-SyncFixture "$repo/$direct" '# Direct SCNet' }
+        Invoke-SyncTest $save ($options + '-DryRun')
+        Assert-SyncTest (!(Test-Path -LiteralPath "$archive/$tag")) "Preview wrote $tag."
+        Invoke-SyncTest $save ($options + '-Apply')
+        Assert-SyncTest ((Get-FileHash -LiteralPath $receipt).Hash -eq $receiptHash -and
+            [IO.File]::ReadAllText("$fakeHome/$amd") -ceq $installedAmd -and
+            [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$previousTag] -and
+            [IO.File]::ReadAllText("$archive/$tag/$amd") -ceq 'Updated AMD controls' -and
+            [IO.File]::Exists("$archive/$tag/$direct") -eq [IO.File]::Exists("$repo/$direct") -and
+            !(Test-Path -LiteralPath "$archive/$tag/SCNet") -and
+            ![IO.File]::Exists("$archive/$tag/research-orchestrator.routine.json") -and
+            ![IO.File]::Exists("$archive/$tag/research-orchestrator.json")) "$tag changed $previousTag or included local configuration."
+        Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
+        $previousTag = $tag
+    }
+    Invoke-SyncTest $save @('-Version',$trials[-1],'-Apply') -ExpectFailure
+    Set-SyncFixture "$fakeHome/$direct" '# local edit'
+    Invoke-SyncTest $switch @('-Version','v1.2.1-rc6','-Apply') -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$direct") -ceq '# local edit') 'RC6 rollback lost a local edit.'
+    Set-SyncFixture "$fakeHome/$direct" '# Direct SCNet'
+    foreach ($rc in 6,5,4,3,2,3,4,5,6,7,2,5,2) {
+        $tag = "v1.2.1-rc$rc"
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
         Assert-SyncTest ([IO.File]::Exists("$fakeHome/$amd") -eq ($tag -ne 'v1.2.1-rc2') -and
+            [IO.File]::Exists("$fakeHome/$direct") -eq ($rc -ge 7) -and
+            [IO.File]::ReadAllText("$grants/scnet-max.grant") -ceq 'max reserved' -and
+            [IO.File]::ReadAllText("$grants/scnet-glm-flash.grant") -ceq 'flash reserved' -and
             [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
             [IO.File]::ReadAllText($preferences) -ceq $localOrder -and
             [IO.File]::ReadAllText($policy) -ceq $localPolicy) "Incorrect AMD controls or configuration for $tag."
     }
     Assert-SyncBackup $fakeHome $amd 'AMD controls'
     Assert-SyncBackup $fakeHome $amd 'Updated AMD controls'
+    Assert-SyncBackup $fakeHome $direct '# Direct SCNet'
     $sourceHome = $fakeHome
     foreach ($tag in $expectedEntries.Keys) {
         $fakeHome = Join-Path $temp "fresh $tag"
@@ -446,6 +464,8 @@ source_path = "skills/get-review-theme"
         Copy-Item -LiteralPath "$sourceHome/archive/personal-kit/$tag" -Destination "$fakeHome/archive/personal-kit/$tag" -Recurse
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
         Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
+            [IO.File]::Exists("$fakeHome/$direct") -eq [IO.File]::Exists("$archive/$tag/$direct") -and
+            !(Test-Path -LiteralPath "$fakeHome/SCNet") -and
             ![IO.File]::Exists("$fakeHome/research-orchestrator.routine.json") -and
             ![IO.File]::Exists("$fakeHome/research-orchestrator.json")) "Fresh install changed local authorization for $tag."
     }

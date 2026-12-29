@@ -2,7 +2,9 @@
 
 先看要交付什么，再选对应工具。用户指定的软件、文件、样本、归档位置及停止点优先。一个任务有多个交付时，只在需要的阶段交接。读取说明不启动实证、发送邮件、编辑文库或归档。
 
-所有研究项目，包括本机项目，先由 [research-orchestrator](../skills/research-orchestrator/SKILL.md) 按子任务判断。符合资料要求、能独立验收的跨文件诊断、函数实现和小型测试优先交给 [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md)，无需用户点名。单次文本任务、研究判断和真实数据处理继续走原分工。仅作判断时不连接服务器。
+所有研究项目，包括本机项目，先由 [research-orchestrator](../skills/research-orchestrator/SKILL.md) 按子任务判断。符合资料要求、能独立验收的跨文件诊断、函数实现和小型测试优先交给 [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md)，无需用户点名。研究判断和真实数据处理继续走原分工。仅作判断时不连接服务器。
+
+一次可完成的公开或合成简报优先[主力机直连 SCNet](../skills/research-orchestrator/references/scnet-direct.md)。SCNet-Max 承担有明确验收标准的小型编程、编写测试和公开资料结构化，GLM-5.3-Flash 仅做低风险分类整理。只用赠额，独立核账，无自动备用。普通未公开材料不送 SCNet。
 
 ## 日常入口
 
@@ -31,7 +33,7 @@
 | 交给 AMD 服务器上的 OpenCode 处理 | [research-orchestrator 的 AMD 命令](../skills/research-orchestrator/references/amd-opencode.md) | 沿用严格 SSH 校验，先审查全部内容，仅限公开或合成材料。短简报用 `amd_oc.py`，只走厦大。指定 UTF-8 文件副本用 `amd_workspace.py` 做 `diagnose` 或 `agent`，建议和补丁交回本机，不自动应用 |
 | 绿联 NAS 文件与共享盘 | [ugreen-nas-access](../skills/ugreen-nas-access/SKILL.md) | 在已有授权范围内定位 SMB 数据，项目缓存和日志留本地 |
 
-AMD 工作区默认使用厦大 `mm-m4`。SCNet-Max 须明确点名并限定只用赠额（`--scnet-free-only`），绝不自动切换到它。两条命令独立于 `routine`，原有授权和优先级不变。厦大任务后续复核按实际返回的 `provider` 排除已用平台和模型家族。SCNet-Max 的模型家族未经核实，不能据此认定复核独立。
+AMD 工作区由 Codex 按任务主动选模型。具备断言的小型实现和测试优先考虑[仅用赠额的 SCNet-Max](../skills/research-orchestrator/references/amd-opencode.md#免费额度保护)，复杂跨文件问题优先厦大 M4，中文日志诊断可用 GLM。SCNet-Max 无需用户点名，控制脚本仍要求显式模型和 `--scnet-free-only`。免费条件不满足即停，不切付费或重发。两条命令独立于 `routine`。厦大任务后续复核按实际返回的 `provider` 排除已用平台和模型家族。SCNet-Max 的模型家族未经核实，不能据此认定复核独立。
 
 论文、基金与共用选题核查的实例见[研究指南](research-skills.md)。
 

@@ -254,7 +254,8 @@ def main(argv=None):
     ap.add_argument("--input", default="-", help="Reviewed UTF-8 JSON file or stdin")
     ap.add_argument("--output", help="New local JSON file with answer, patch and test records")
     ap.add_argument("--cleared-public", action="store_true", help="All inputs cleared for public use")
-    ap.add_argument("--scnet-free-only", action="store_true", help="Explicit SCNet-Max request, free grant only")
+    ap.add_argument("--scnet-free-only", action="store_true",
+                    help="Required with model SCNet-Max, including on preview and resume. Free grant only. No fallback.")
     try:
         report = dispatch(ap.parse_args(argv))
     except (OSError, subprocess.SubprocessError):

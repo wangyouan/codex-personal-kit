@@ -14,6 +14,9 @@ from text_endpoints import DEEPSEEK_MODEL, OLLAMA_MODEL, XMU_MODELS, TruncatedRe
 
 
 PERSONAL = {"deepseek-pro": DEEPSEEK_MODEL, "claude-deepseek": DEEPSEEK_MODEL}
+# Separate free-only controllers. These IDs can be blocked or cited as prior
+# work, never selected as destinations here. Max's family is unverified.
+SCNET_FAMILIES = {"scnet-max": None, "scnet-glm-flash": "glm"}
 MODELS = {
     "ollama": OLLAMA_MODEL,
     **PERSONAL,
@@ -115,7 +118,7 @@ def _preferences():
     public, disabled = config.get("public", {}), config.get("disabled", [])
     if not isinstance(public, dict) or not isinstance(disabled, list):
         raise ValueError
-    if any(not isinstance(p, str) or p not in MODELS for p in disabled):
+    if any(not isinstance(p, str) or (p not in MODELS and p not in SCNET_FAMILIES) for p in disabled):
         raise ValueError
     blocked = set(disabled)
     if blocked & {"agy-helium", "agy-helium-high"}:
@@ -146,6 +149,8 @@ def _routine_providers():
 
 def _platform(provider):
     """A CLI forwarding to a personal endpoint shares that endpoint's platform."""
+    if provider in SCNET_FAMILIES:
+        return "scnet"
     if provider in PERSONAL:
         return "deepseek"
     if provider in XMU_MODELS:
@@ -159,6 +164,8 @@ def _platform(provider):
 
 def _model_family(provider):
     """Conservatively group related versions, including cross-platform aliases."""
+    if provider in SCNET_FAMILIES:
+        return SCNET_FAMILIES[provider]
     model = MODELS[provider]
     if model == "mm-m4":
         return "minimax"
@@ -271,10 +278,13 @@ def dispatch(args):
             return {"status": "invalid_request"}
     if args.independent_of is not None:
         previous = args.independent_of.split(",")
-        if args.check or args.role not in REVIEW_ROLES or any(p not in MODELS for p in previous):
+        if (args.check or args.role not in REVIEW_ROLES
+                or any(p not in MODELS and p not in SCNET_FAMILIES for p in previous)):
             return {"status": "invalid_request"}
         platforms = {_platform(p) for p in previous}
         families = {_model_family(p) for p in previous}
+        if None in families:
+            return {"status": "no_route"}
         providers = tuple(p for p in providers
                           if _platform(p) not in platforms and _model_family(p) not in families)
         if not providers:

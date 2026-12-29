@@ -22,6 +22,7 @@ finally:
 HELP = b"wyaamd-server001\nusage: amd-oc workspace --cleared-public\n"
 JOB = "ws-0123456789abcdef"
 PRIOR = "ws-aaaaaaaaaaaaaaaa"
+FREE_ONLY = "--scnet-free-only"
 PROMPT = "合成任务\n核对算式 $(literal)"
 ANSWER = "已修正合成算式。"
 LOG = "synthetic-log-body"
@@ -128,26 +129,65 @@ class WorkspaceTests(unittest.TestCase):
         self.invoke(None, "--check")
         self.ssh.assert_not_called()
 
-    def test_scnet_requires_explicit_free_only_and_never_falls_back(self):
-        self.reject_local(request(model="SCNet-Max"))
-        flag = "--scnet-free-only"
-        self.invoke(None, "--apply", flag, "--input", str(self.source), "--output", str(self.output))
-        self.ssh.assert_not_called()
-        self.submit(reply(b"429 " + RAW.encode(), code=1), flag)
-        self.submit(reply(result()), flag)
-        self.submit(reply(result(model="SCNet-Max")), flag, success=True)
-        self.assertEqual(json.loads(self.ssh.call_args.kwargs["input"])["model"], "SCNet-Max")
+    def test_scnet_model_and_free_only_flag_must_match_before_ssh(self):
+        default = request()
+        del default["model"]
+        for body, flags in ((default, (FREE_ONLY,)), (request(), (FREE_ONLY,)),
+                            (request(model="glm-5.4"), (FREE_ONLY,)), (request(model="SCNet-Max"), ())):
+            with self.subTest(model=body.get("model"), flags=flags):
+                self.source.write_bytes(encode(body))
+                report = self.invoke(None, *self.apply, *flags)
+                self.assertEqual(report["status"], "model_and_free_only_mismatch")
+                self.ssh.assert_not_called()
+                self.assertFalse(self.output.exists())
 
-    def test_scnet_exhausted_grant_reports_only_safe_reason_without_retry(self):
-        self.source.write_bytes(encode(request(model="SCNet-Max")))
-        blocked = {"status": "failed", "passed": False, "error": "free-grant-blocked", "raw_extra": RAW}
-        report = self.submit(reply(blocked, code=1), "--scnet-free-only")
-        self.assertEqual(report["status"], "stopped_do_not_resend")
-        self.assertEqual(report["reason"], "free-grant-blocked")
-        self.assertNotIn("raw_extra", report)
-        check, run = self.ssh.call_args_list
-        self.assertEqual(check.kwargs["input"], b"")
-        self.assertEqual(json.loads(run.kwargs["input"])["model"], "SCNet-Max")
+    def test_scnet_explicit_selection_uses_public_clearance_and_exact_model(self):
+        body = request(model="SCNet-Max")
+        self.source.write_bytes(encode(body))
+        report = self.invoke(None, "--apply", FREE_ONLY, "--input", str(self.source), "--output", str(self.output))
+        self.assertEqual(report["status"], "public_clearance_required")
+        preview = self.invoke("preview", FREE_ONLY, "--input", str(self.source))
+        self.assertEqual((preview["platform"], preview["model"]), ("scnet", "SCNet-Max"))
+        self.ssh.assert_not_called()
+        self.submit(reply(result(model="SCNet-Pro")), FREE_ONLY)
+        report = self.submit(reply(result(model="SCNet-Max")), FREE_ONLY, success=True)
+        self.assertEqual((report["provider"], report["model"]), ("scnet-max", "SCNet-Max"))
+        self.assertEqual(json.loads(self.ssh.call_args.kwargs["input"]), body)
+
+    def test_scnet_grant_auth_and_service_failures_never_retry_or_switch_model(self):
+        body = request(model="SCNet-Max")
+        self.source.write_bytes(encode(body))
+        # Expiry and insufficient remaining credit share one server error.
+        safe = ("free-grant-blocked", "free-grant-missing", "unsafe-grant", "request-refused")
+        for reason in (*safe, "http_401", "http_403", "http_402", "http_429", "http_503", "upstream"):
+            with self.subTest(reason=reason):
+                failure = {"status": "failed", "passed": False, "error": reason, "raw_extra": RAW}
+                report = self.submit(reply(failure, code=1), FREE_ONLY)
+                self.assertEqual(report["status"], "stopped_do_not_resend")
+                self.assertEqual(report.get("reason"), reason if reason in safe else None)
+                self.assertNotIn("raw_extra", report)
+                check, run = self.ssh.call_args_list
+                self.assertEqual(check.kwargs["input"], b"")
+                self.assertEqual(json.loads(run.kwargs["input"]), body)
+        for failure in (reply(b"429 " + RAW.encode(), code=1), subprocess.TimeoutExpired("ssh", 960)):
+            with self.subTest(failure=failure):
+                report = self.submit(failure, FREE_ONLY)
+                self.assertEqual(report["status"], "unconfirmed_do_not_resend")
+                self.assertEqual(json.loads(self.ssh.call_args.kwargs["input"]), body)
+
+    def test_scnet_resume_requires_same_model_and_prior_job(self):
+        body = request(model="SCNet-Max", resume=PRIOR)
+        del body["files"]
+        self.reject_local(body)
+        mismatch = {"status": "failed", "passed": False, "error": "resume mismatch"}
+        report = self.submit(reply(mismatch, code=1), FREE_ONLY)
+        self.assertEqual(report["reason"], "resume mismatch")
+        self.submit(reply(result(model="mm-m4", resume=PRIOR)), FREE_ONLY)
+        self.submit(reply(result(model="SCNet-Max", resume="ws-bbbbbbbbbbbbbbbb")), FREE_ONLY)
+        self.submit(reply(result(model="SCNet-Max", resume=PRIOR)), FREE_ONLY, success=True)
+        self.assertEqual(json.loads(self.ssh.call_args.kwargs["input"]), body)
+        saved = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual((saved["model"], saved["resume"], saved["job"]), ("SCNet-Max", PRIOR, JOB))
 
     def test_only_verified_fields_survive_extra_remote_output(self):
         row = result(raw_extra={"events": [RAW], "stderr": RAW})
