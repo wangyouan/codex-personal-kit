@@ -108,11 +108,24 @@ class ReservationChecks(Fixture):
         with guard.locked(model, KEY) as data:
             return data["state"], data["remaining"]
 
+    def legacy_grant(self, state):
+        # Recreate an rc7 ledger after a 5,000-unit probe. It had no reservation ID.
+        data = dict(model=MAX, checked=SEEN.isoformat(), expiry=EXPIRY,
+                    until="2030-05-05T23:40:00+08:00", lower=12_100_000, other=0,
+                    remaining=45_000, state=state, free_only=True,
+                    sent=SEEN.isoformat(), probe=True, reserved=5000)
+        if state != "pending":
+            data["used"] = 37
+        self.base.mkdir()
+        with guard._path(MAX).open("xb") as stream:
+            guard._write(stream, data, KEY)
+
     def test_probe_is_single_use_and_audit_gates_routine_work(self):
         self.confirm()
         self.assertRaises(ValueError, guard.reserve, MAX, KEY, 1, False)
-        guard.reserve(MAX, KEY, 5000, True)
-        guard.complete(MAX, KEY, True, 37)
+        probe_id = guard.reserve(MAX, KEY, 5000, True)
+        self.assertRegex(probe_id, r"^[0-9a-f]{32}\Z")
+        guard.complete(MAX, KEY, True, 37, probe_id)
         self.assertEqual(self.status(), ("audit", 45_000))
         for probe in True, False:
             self.assertRaises(ValueError, guard.reserve, MAX, KEY, 1, probe)
@@ -120,10 +133,128 @@ class ReservationChecks(Fixture):
             self.assertRaises(ValueError, guard.activate, MAX, KEY, checked.isoformat(), debit)
             self.assertEqual(self.status(), ("audit", 45_000))
         guard.activate(MAX, KEY, SEEN.isoformat(), 37)
+        self.assertEqual(self.status(), ("active", 49_963))
+        self.assertRaises(ValueError, guard.activate, MAX, KEY, SEEN.isoformat(), 37)
+        request_id = guard.reserve(MAX, KEY, 4000, False)
+        self.assertRegex(request_id, r"^[0-9a-f]{32}\Z")
+        self.assertNotEqual(request_id, probe_id)
+        self.assertEqual(self.status(), ("pending", 45_963))
+        guard.complete(MAX, KEY, False, 35, request_id)
+        self.assertEqual(self.status(), ("active", 49_928))
+        self.assertRaises(ValueError, guard.reserve, MAX, KEY, 49_929, False)
+
+    def test_old_active_does_not_release_historical_reservations(self):
+        self.legacy_grant("active")
+        self.assertEqual(self.status(), ("active", 45_000))
+        self.assertRaises(ValueError, guard.activate, MAX, KEY, SEEN.isoformat(), 37)
+        request_id = guard.reserve(MAX, KEY, 4000, False)
+        self.assertEqual(self.status(), ("pending", 41_000))
+        guard.complete(MAX, KEY, False, 35, request_id)
+        self.assertEqual(self.status(), ("active", 44_965))
+
+    def test_old_pending_no_id_cannot_be_completed_or_reissued(self):
+        self.legacy_grant("pending")
+        for rid in (None, "", "a" * 32):
+            with self.subTest(rid=rid), self.assertRaises(ValueError):
+                guard.complete(MAX, KEY, True, 37, rid)
+        for probe in (True, False):
+            self.assertRaises(ValueError, guard.reserve, MAX, KEY, 1, probe)
+        self.assertRaises(ValueError, guard.activate, MAX, KEY, SEEN.isoformat(), 37)
+        self.assertEqual(self.status(), ("pending", 45_000))
+
+    def test_old_audit_may_activate_but_cannot_release_historical_difference(self):
+        self.legacy_grant("audit")
+        self.assertRaises(ValueError, guard.activate, MAX, KEY, SEEN.isoformat(), 38)
+        self.assertEqual(self.status(), ("audit", 45_000))
+        guard.activate(MAX, KEY, SEEN.isoformat(), 37)
+        self.assertEqual(self.status(), ("active", 45_000))
+        self.assertRaises(ValueError, guard.activate, MAX, KEY, SEEN.isoformat(), 37)
+        self.assertEqual(self.status(), ("active", 45_000))
+
+    def test_replaying_a_receipt_cannot_settle_a_second_identical_reservation(self):
+        self.legacy_grant("active")
+        first = guard.reserve(MAX, KEY, 4000, False)
+        guard.complete(MAX, KEY, False, 35, first)
+        self.assertRaises(ValueError, guard.complete, MAX, KEY, False, 35, first)
+        self.assertEqual(self.status(), ("active", 44_965))
+        second = guard.reserve(MAX, KEY, 4000, False)
+        self.assertNotEqual(second, first)
+        for rid in (first, None, "", "g" * 32):
+            with self.subTest(rid=rid), self.assertRaises(ValueError):
+                guard.complete(MAX, KEY, False, 35, rid)
+            self.assertEqual(self.status(), ("pending", 40_965))
+        for total in (0, True, 35.0, 4001):
+            with self.subTest(total=total), self.assertRaises(ValueError):
+                guard.complete(MAX, KEY, False, total, second)
+            self.assertEqual(self.status(), ("pending", 40_965))
+        self.assertRaises(ValueError, guard.reserve, MAX, KEY, 1, False)
+        guard.complete(MAX, KEY, False, 4000, second)
+        self.assertEqual(self.status(), ("active", 40_965))
+
+    def test_request_timeout_does_not_release_an_active_models_reservation(self):
+        self.legacy_grant("active")
         guard.reserve(MAX, KEY, 4000, False)
-        guard.complete(MAX, KEY, False, 35)
-        self.assertEqual(self.status(), ("active", 41_000))
-        self.assertRaises(ValueError, guard.reserve, MAX, KEY, 41_001, False)
+        self.clock.return_value += dt.timedelta(hours=12)
+        self.assertRaises(ValueError, guard.reserve, MAX, KEY, 1, False)
+        self.assertRaises(ValueError, guard.activate, MAX, KEY, self.clock.return_value.isoformat(), 37)
+        self.assertEqual(self.status(), ("pending", 41_000))
+
+    def test_only_new_verified_final_debit_can_reconcile_a_stopped_request(self):
+        self.legacy_grant("active")
+        rid = guard.reserve(MAX, KEY, 4000, False)
+        self.clock.return_value += dt.timedelta(seconds=10)
+        self.assertRaises(ValueError, guard.reconcile, MAX, KEY, self.clock.return_value.isoformat(), 100, rid)
+        self.assertRaises(ValueError, guard.mark_stopped, MAX, KEY, "f"*32)
+        guard.mark_stopped(MAX, KEY, rid)
+        self.assertRaises(ValueError, guard.complete, MAX, KEY, False, 100, rid)
+        self.assertRaises(ValueError, guard.mark_stopped, MAX, KEY, rid)
+        self.clock.return_value += dt.timedelta(minutes=20)
+        seen = self.clock.return_value.isoformat()
+        for ts, amount, ticket in ((SEEN.isoformat(), 100, rid), (seen, 1, "0"*32),
+                                   (seen, 0, rid), (seen, 4001, rid), (seen, True, rid)):
+            self.assertRaises(ValueError, guard.reconcile, MAX, KEY, ts, amount, ticket)
+            self.assertEqual(self.status(), ("pending", 41_000))
+        result = guard.reconcile(MAX, KEY, seen, 100, rid)
+        self.assertEqual((result["debited"],result["released"]), (100, 3900))
+        self.assertEqual(self.status(), ("active", 44_900))
+        self.assertRaises(ValueError, guard.reconcile, MAX, KEY, seen, 100, rid)
+        self.assertRaises(ValueError, guard.complete, MAX, KEY, False, 100, rid)
+        self.assertEqual(self.status(), ("active", 44_900))
+
+    def test_probe_cannot_be_reconciled_to_bypass_audit(self):
+        self.confirm()
+        rid = guard.reserve(MAX, KEY, 5000, True)
+        self.clock.return_value += dt.timedelta(seconds=10)
+        self.assertRaises(ValueError, guard.reconcile, MAX, KEY, self.clock.return_value.isoformat(), 1, rid)
+        self.assertEqual(self.status(), ("pending", 45_000))
+
+    def test_serial_capacity_accounts_for_final_reservation(self):
+        self.legacy_grant("active")
+        # 45,000 units, each success costs 450, but a 2,250 hold is needed first.
+        for _ in range(96):
+            rid = guard.reserve(MAX, KEY, 2250, False)
+            result = guard.complete(MAX, KEY, False, 450, rid)
+            self.assertEqual(result["released"], 1800)
+        self.assertEqual(self.status(), ("active", 1800))
+        self.assertRaises(ValueError, guard.reserve, MAX, KEY, 2250, False)
+
+    def test_each_model_requires_its_own_reservation_id(self):
+        self.confirm()
+        self.confirm(FLASH)
+        max_id = guard.reserve(MAX, KEY, 5500, True)
+        flash_id = guard.reserve(FLASH, KEY, 5200, True)
+        self.assertNotEqual(max_id, flash_id)
+        self.assertRaises(ValueError, guard.complete, MAX, KEY, True, 120, flash_id)
+        self.assertRaises(ValueError, guard.complete, FLASH, KEY, True, 160, max_id)
+        self.assertEqual(self.status(), ("pending", 44_500))
+        self.assertEqual(self.status(FLASH), ("pending", 44_800))
+        guard.complete(MAX, KEY, True, 160, max_id)
+        guard.complete(FLASH, KEY, True, 120, flash_id)
+        guard.activate(FLASH, KEY, SEEN.isoformat(), 120)
+        self.assertEqual(self.status(FLASH), ("active", 49_880))
+        self.assertEqual(self.status(), ("audit", 44_500))
+        guard.activate(MAX, KEY, SEEN.isoformat(), 160)
+        self.assertEqual(self.status(), ("active", 49_840))
 
     def test_interrupted_request_stays_debited_and_blocks_resend(self):
         self.confirm()
@@ -140,13 +271,13 @@ class ReservationChecks(Fixture):
     def test_completion_cannot_bypass_audit_or_exceed_reservation(self):
         self.confirm()
         self.assertRaises(ValueError, guard.reserve, MAX, KEY, 5000, 1)
-        guard.reserve(MAX, KEY, 5000, True)
+        request_id = guard.reserve(MAX, KEY, 5000, True)
         for probe, total in ((False, 37), (1, 37), (True, 5001), (True, 0), (True, True), (True, 37.0)):
             with self.subTest(probe=probe, total=total), self.assertRaises(ValueError):
-                guard.complete(MAX, KEY, probe, total)
+                guard.complete(MAX, KEY, probe, total, request_id)
             self.assertEqual(self.status(), ("pending", 45_000))
-        guard.complete(MAX, KEY, True, 37)
-        self.assertRaises(ValueError, guard.complete, MAX, KEY, False, 37)
+        guard.complete(MAX, KEY, True, 37, request_id)
+        self.assertRaises(ValueError, guard.complete, MAX, KEY, False, 37, request_id)
         self.assertEqual(self.status(), ("audit", 45_000))
 
     def test_reservation_flush_error_stops_and_does_not_refund(self):
@@ -185,14 +316,15 @@ class ReservationChecks(Fixture):
     def test_stale_probe_and_expired_or_near_expiry_active_grant(self):
         self.confirm()
         self.confirm(FLASH)
-        guard.reserve(MAX, KEY, 5000, True)
-        guard.complete(MAX, KEY, True, 37)
+        request_id = guard.reserve(MAX, KEY, 5000, True)
+        guard.complete(MAX, KEY, True, 37, request_id)
         guard.activate(MAX, KEY, SEEN.isoformat(), 37)
         self.clock.return_value = SEEN + dt.timedelta(minutes=16)
         self.assertRaises(ValueError, guard.reserve, FLASH, KEY, 1, True)
-        self.clock.return_value = dt.datetime(2030, 5, 5, 23, 38, tzinfo=guard.CST)
+        self.clock.return_value = dt.datetime(2030, 5, 5, 23, 37, tzinfo=guard.CST)
         self.assertRaises(ValueError, guard.reserve, MAX, KEY, 1, False)
-        self.clock.return_value += dt.timedelta(minutes=2)
+        self.assertEqual(self.status(), ("active", 49_963))
+        self.clock.return_value += dt.timedelta(minutes=3)
         self.assertRaises(ValueError, self.status)
 
 

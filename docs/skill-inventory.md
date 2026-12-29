@@ -18,7 +18,7 @@ The current manifest has 27 managed skills, 17 external references and 10 archiv
 
 In every research project, `research-orchestrator` considers [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md) for independently testable work such as cross-file diagnostics, function implementation and offline Python tests. Codex chooses eligible subtasks even when the project is local and the user has not mentioned AMD. The decision is local. Both commands require existing SSH access with strict host key checks and reviewed public or synthetic inputs. The `routine` allowlist and standard delegate.py priorities stay unchanged.
 
-For one-step public or synthetic work on Windows, [scnet_direct.py](../skills/research-orchestrator/references/scnet-direct.md) uses separate, verified free-only budgets for SCNet-Max (bounded code, tests, extraction) and GLM-5.3-Flash (low-risk classification and text organization). It never forwards routine drafts or retries a failed request. The same account may be in use on AMD. Keep the Windows credentials and budgets local.
+For one-step public or synthetic work on Windows, [scnet_direct.py](../skills/research-orchestrator/references/scnet-direct.md) uses separate, verified free-only budgets for SCNet-Max (bounded code, tests, extraction) and GLM-5.3-Flash (low-risk classification and text organization). It never forwards routine drafts or retries a failed request. Windows releases only verified unused reservations and freezes unresolved requests. Keep the machine budgets separate when the same account is in use on AMD. Keep the Windows credentials and budgets local.
 
 The AMD commands are separate.
 

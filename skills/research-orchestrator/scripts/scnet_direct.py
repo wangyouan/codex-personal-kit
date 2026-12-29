@@ -92,6 +92,10 @@ def dispatch(args):
         require(args.console_free_only and args.no_charge and args.apply)
         return dict(report, status="activated", **guard.activate(model, guard.credential(),
                                                                 args.checked, args.debit))
+    if args.action == "reconcile":
+        require(args.console_free_only and args.no_charge and args.final_usage_verified and args.apply)
+        return dict(report, status="reconciled", **guard.reconcile(
+            model, guard.credential(), args.checked, args.debit, args.reservation_id))
     if args.action == "status":
         with guard.locked(model, guard.credential()) as data:
             return dict(report, status="local_only", **guard.summary(data))
@@ -107,7 +111,8 @@ def dispatch(args):
         require(args.output and not os.path.lexists(args.output) and Path(args.output).parent.is_dir())
     key = guard.credential()
     require(key.encode() not in body)
-    guard.reserve(model, key, reserved, probe)
+    ticket = guard.reserve(model, key, reserved, probe)
+    report["reservation_id"] = ticket
     stage = "transport"
     try:
         data = exchange(key, body)
@@ -116,16 +121,24 @@ def dispatch(args):
         if probe:
             stage = "probe_answer"
             require(result["text"] == PROBES[model][1])
-        else:
+        # A verified usage receipt survives a local output failure. Do not
+        # publish an answer until the matching settlement is durable.
+        stage = "ledger"
+        report.update(guard.complete(model, key, probe, result["total_tokens"], ticket))
+        if not probe:
             stage = "save"
             # Only the calling user receives the answer. Never execute generated code.
             with open(args.output, "x", encoding="utf-8", newline="\n") as stream:
                 json.dump(dict(report, **result), stream, ensure_ascii=False, indent=2)
         del result["text"]
-        stage = "ledger"
-        state = guard.complete(model, key, probe, result["total_tokens"])
-        return dict(report, status="verified_probe" if probe else "success", **state, **result)
+        return dict(report, status="verified_probe" if probe else "success", **result)
     except Exception:
+        if not probe and stage != "save":
+            try:
+                guard.mark_stopped(model, key, ticket)
+            except Exception:
+                # No durable stop marker: keep the reservation frozen.
+                pass
         return dict(report, status="stopped_do_not_resend", stage=stage)
 
 
@@ -135,10 +148,10 @@ def main(argv=None):
     cli.add_argument("--scnet-free-only", action="store_true", required=True)
     commands = cli.add_subparsers(dest="action", required=True)
     commands.add_parser("status", help="Local grant status only, no network")
-    for name in ("confirm", "activate", "probe", "request"):
+    for name in ("confirm", "activate", "reconcile", "probe", "request"):
         cmd = commands.add_parser(name, allow_abbrev=False)
         cmd.add_argument("--apply", action="store_true")
-        if name in ("confirm", "activate"):
+        if name in ("confirm", "activate", "reconcile"):
             cmd.add_argument("--checked", required=True, help="Fresh ISO time with timezone of console inspection")
             cmd.add_argument("--console-free-only", action="store_true", required=True)
             if name == "confirm":
@@ -147,8 +160,12 @@ def main(argv=None):
                 cmd.add_argument("--lower-bound", type=int, required=True, help="Verified lower bound for this grant")
                 cmd.add_argument("--other-reserved", type=int, required=True, help="Other allocations excluding AMD")
             else:
-                cmd.add_argument("--debit", type=int, required=True, help="Verified grant debit for the probe")
+                cmd.add_argument("--debit", type=int, required=True, help="Verified final free-grant debit")
                 cmd.add_argument("--no-charge", action="store_true", required=True)
+                if name == "reconcile":
+                    cmd.add_argument("--reservation-id", required=True)
+                    cmd.add_argument("--final-usage-verified", action="store_true", required=True,
+                                     help="Operator verified this request ended and its exact final debit")
         else:
             cmd.add_argument("--cleared-public", action="store_true")
             if name == "request":

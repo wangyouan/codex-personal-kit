@@ -1,7 +1,7 @@
 """Local Windows interlock for one observed free grant per SCNet model.
 
 The console switch is essential. A reservation is not a live balance check.
-Never recover a failed or interrupted request by refunding or resetting it.
+Unverified requests stay reserved. Only settle a matched, verified debit.
 """
 import datetime as dt
 import hashlib
@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -141,7 +142,12 @@ def confirm(model, key, checked, expiry, lower, other):
 
 
 def summary(data):
-    return {k: data[k] for k in ("state", "until", "remaining")}
+    report = {k: data[k] for k in ("state", "until", "remaining")}
+    if data["state"] in ("pending", "audit"):
+        for field in ("reservation_id", "reserved", "sent", "probe", "stopped_at"):
+            if field in data:
+                report[field] = data[field]
+    return report
 
 
 @contextmanager
@@ -174,22 +180,71 @@ def reserve(model, key, amount, probe):
                 and now() + dt.timedelta(minutes=3) < dt.datetime.fromisoformat(data["until"]))
         if probe:
             fresh(data["checked"])
+        ticket = secrets.token_hex(16)
+        data.pop("used", None)
+        data.pop("stopped_at", None)
         data.update(remaining=data["remaining"] - amount, state="pending", sent=now().isoformat(),
-                    probe=probe, reserved=amount)
-    # A crash or an unverified response leaves the grant pending. Never refund.
+                    probe=probe, reserved=amount, reservation_id=ticket)
+    # No request can leave until the reservation has been flushed to disk.
+    return ticket
 
 
-def complete(model, key, probe, total):
+def _matches(data, ticket):
+    return (isinstance(ticket, str) and re.fullmatch(r"[0-9a-f]{32}", ticket)
+            and ticket == data.get("reservation_id"))
+
+
+def _settle(data, total):
+    """Consume a single reservation under the grant lock. Never reset the grant."""
+    reserved = data["reserved"]
+    require(type(total) is int and type(reserved) is int and 0 < total <= reserved)
+    after = data["remaining"] + reserved - total
+    require(after <= budget(data["model"], data["lower"], data["other"]))
+    data.pop("reservation_id")
+    data.pop("stopped_at", None)
+    data.update(remaining=after, state="active", used=total)
+    return dict(summary(data), debited=total, released=reserved - total)
+
+
+def complete(model, key, probe, total, reservation_id):
     with locked(model, key) as data:
-        require(data["state"] == "pending" and probe is data["probe"]
+        require(data["state"] == "pending" and _matches(data, reservation_id)
+                and "stopped_at" not in data
+                and type(probe) is bool and probe is data["probe"]
                 and type(total) is int and 0 < total <= data["reserved"])
-        data.update(state="audit" if probe else "active", used=total)
+        if not probe:
+            return _settle(data, total)
+        # Verify the first actual platform debit before releasing any slack.
+        data.update(state="audit", used=total)
         return summary(data)
 
 
 def activate(model, key, checked, debit):
     with locked(model, key) as data:
-        require(data["state"] == "audit" and dt.datetime.fromisoformat(data["sent"]) <= fresh(checked)
+        require(data["state"] == "audit" and data["probe"] is True
+                and dt.datetime.fromisoformat(data["sent"]) <= fresh(checked)
                 and type(debit) is int and debit == data["used"] > 0)
+        if "reservation_id" in data:
+            require(_matches(data, data["reservation_id"]))
+            return _settle(data, debit)
+        # rc7 reserved the whole amount permanently. Never reclaim old reservations.
         data["state"] = "active"
         return summary(data)
+
+
+def mark_stopped(model, key, reservation_id):
+    """A caught failure ended local delivery. No claim about upstream execution."""
+    with locked(model, key) as data:
+        require(data["state"] == "pending" and data["probe"] is False
+                and _matches(data, reservation_id) and "stopped_at" not in data)
+        data["stopped_at"] = now().isoformat()
+
+
+def reconcile(model, key, checked, debit, reservation_id):
+    """Operator only: verify the final platform debit for an interrupted request."""
+    with locked(model, key) as data:
+        require(data["state"] == "pending" and data["probe"] is False
+                and _matches(data, reservation_id) and "stopped_at" in data
+                and dt.datetime.fromisoformat(data["sent"]) <=
+                dt.datetime.fromisoformat(data["stopped_at"]) < fresh(checked))
+        return _settle(data, debit)

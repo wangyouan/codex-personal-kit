@@ -18,6 +18,7 @@ finally:
     sys.path.pop(0)
 
 FAKE = "fake_key_hidden_in_errors"
+TICKET = "fa" * 16
 TEXT = "private-test-body"
 FREE = "--scnet-free-only"
 APPLY = ["--cleared-public", "--apply"]
@@ -41,6 +42,7 @@ class DirectTests(unittest.TestCase):
         self.http = self.start(direct.http.client, "HTTPSConnection")
         self.guard = self.start(direct, "guard")
         self.guard.credential.return_value = FAKE
+        self.guard.reserve.return_value = TICKET
         self.guard.complete.return_value = {"remaining": 100}
         self.pref = self.start(direct.delegate, "_preferences")
         self.pref.return_value = ({}, set())
@@ -117,6 +119,7 @@ class DirectTests(unittest.TestCase):
     def test_request(self):
         def reserved(*args):
             self.http.assert_not_called()
+            return TICKET
         self.guard.reserve.side_effect = reserved
         status = self.call(self.write_args)
         self.assertEqual(status["status"], "success")
@@ -127,8 +130,9 @@ class DirectTests(unittest.TestCase):
         self.assertEqual(json.loads(body), dict(model=MAX, messages=[{"role":"user","content":TEXT}],
                                                 max_tokens=8192, stream=False))
         self.guard.reserve.assert_called_once_with(MAX, FAKE, len(body) + 8192 + 4096, False)
-        self.guard.complete.assert_called_once_with(MAX, FAKE, False, 30)
+        self.guard.complete.assert_called_once_with(MAX, FAKE, False, 30, TICKET)
         receipt = json.loads(self.target.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["reservation_id"], TICKET)
         self.assertEqual(receipt["text"], "2")
         self.assertNotIn(FAKE, str(receipt))
         self.assertNotIn(TEXT, str(receipt))
@@ -139,10 +143,51 @@ class DirectTests(unittest.TestCase):
             result = self.call(["probe", *APPLY], model)
             self.assertEqual(result["status"], "verified_probe")
             self.assertNotIn("text", result)
-            self.guard.complete.assert_called_with(model, FAKE, True, 30)
+            self.guard.complete.assert_called_with(model, FAKE, True, 30, TICKET)
         self.response.read.return_value = json.dumps(reply(MAX, "incorrect")).encode()
         self.assertEqual(self.call(["probe", *APPLY])["status"], "stopped_do_not_resend")
         self.assertEqual(self.guard.complete.call_count, 2)
+
+    def test_save_failure_reports_accounting_and_does_not_publish_or_repeat(self):
+        def record(*args):
+            self.assertFalse(self.target.exists())
+            # Simulate another process creating the file after preflight.
+            self.target.write_text("other worker", encoding="utf-8")
+            return {"state":"active", "debited":30, "released":100, "remaining":456}
+        self.guard.complete.side_effect = record
+        report = self.call(self.write_args)
+        self.assertEqual(report["status"], "stopped_do_not_resend")
+        self.assertEqual((report["stage"], report["debited"], report["remaining"]), ("save",30,456))
+        self.assertEqual(self.target.read_text(encoding="utf-8"), "other worker")
+        self.guard.complete.assert_called_once_with(MAX, FAKE, False, 30, TICKET)
+        self.guard.mark_stopped.assert_not_called()
+        self.http.assert_called_once()
+
+    def test_ledger_error_does_not_publish_output(self):
+        self.guard.complete.side_effect = OSError(FAKE)
+        result = self.call(self.write_args)
+        self.assertEqual(result["status"], "stopped_do_not_resend")
+        self.assertEqual(result["stage"], "ledger")
+        self.assertEqual(result["reservation_id"], TICKET)
+        self.guard.mark_stopped.assert_called_once_with(MAX, FAKE, TICKET)
+        self.assertFalse(self.target.exists())
+        self.http.assert_called_once()
+
+    def test_reconciliation_requires_confirmation_and_has_no_network(self):
+        from contextlib import redirect_stderr
+        fields = ["reconcile", "--checked", "2030-01-01T16:10:00+08:00",
+                  "--debit", "30", "--reservation-id", TICKET, "--console-free-only",
+                  "--no-charge", "--final-usage-verified"]
+        for flag in ("--console-free-only","--no-charge","--final-usage-verified"):
+            with self.assertRaises(SystemExit), redirect_stderr(StringIO()):
+                self.call([f for f in fields if f != flag]+["--apply"])
+        self.assertEqual(self.call(fields)["status"], "blocked")
+        self.guard.reconcile.assert_not_called()
+        self.guard.reconcile.return_value = {"remaining":456, "state":"active"}
+        self.assertEqual(self.call(fields+["--apply"])["status"], "reconciled")
+        self.guard.reconcile.assert_called_once_with(MAX, FAKE, fields[2], 30, TICKET)
+        self.guard.reserve.assert_not_called()
+        self.http.assert_not_called()
 
     def test_rejects_invalid_receipts(self):
         cases = [reply(FLASH), reply(MAX, ""), reply(MAX, FAKE),

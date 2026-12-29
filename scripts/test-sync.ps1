@@ -404,10 +404,15 @@ source_path = "skills/get-review-theme"
         'v1.2.1-rc5' = 'Default OpenCode delegation'
         'v1.2.1-rc6' = 'Free-only SCNet-Max selection'
         'v1.2.1-rc7' = 'Direct SCNet with model-specific free budgets'
+        'v1.2.1-rc8' = 'Settle verified SCNet usage'
     }
     $archive = "$fakeHome/archive/personal-kit"
     $previousTag = 'v1.2.1-rc3'
     $direct = 'skills/research-orchestrator/scripts/fixture_scnet.py'
+    $directContents = @{
+        'v1.2.1-rc7' = '# Direct SCNet'
+        'v1.2.1-rc8' = '# Updated direct SCNet'
+    }
     # The grant files are per-device state, outside the managed Codex tree.
     $env:LOCALAPPDATA = Join-Path $env:USERPROFILE 'AppData/Local'
     $grants = Join-Path $env:LOCALAPPDATA 'SCNet'
@@ -423,7 +428,7 @@ source_path = "skills/get-review-theme"
         Invoke-SyncTest $save @('-Version',$previousTag,'-Apply') -ExpectFailure
         $options = @()
         if ($tag -ne $trials[-1]) { $options = @('-Version',$tag) }
-        if ($tag -eq 'v1.2.1-rc7') { Set-SyncFixture "$repo/$direct" '# Direct SCNet' }
+        if ($directContents.ContainsKey($tag)) { Set-SyncFixture "$repo/$direct" $directContents[$tag] }
         Invoke-SyncTest $save ($options + '-DryRun')
         Assert-SyncTest (!(Test-Path -LiteralPath "$archive/$tag")) "Preview wrote $tag."
         Invoke-SyncTest $save ($options + '-Apply')
@@ -439,16 +444,20 @@ source_path = "skills/get-review-theme"
         $previousTag = $tag
     }
     Invoke-SyncTest $save @('-Version',$trials[-1],'-Apply') -ExpectFailure
+    # A reservation made after the snapshots must survive a downgrade and re-upgrade.
+    Set-SyncFixture "$grants/scnet-max.grant" 'later reservation'
     Set-SyncFixture "$fakeHome/$direct" '# local edit'
+    Invoke-SyncTest $switch @('-Version','v1.2.1-rc7','-Apply') -ExpectFailure
     Invoke-SyncTest $switch @('-Version','v1.2.1-rc6','-Apply') -ExpectFailure
-    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$direct") -ceq '# local edit') 'RC6 rollback lost a local edit.'
-    Set-SyncFixture "$fakeHome/$direct" '# Direct SCNet'
-    foreach ($rc in 6,5,4,3,2,3,4,5,6,7,2,5,2) {
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$direct") -ceq '# local edit') 'Rollback lost a local edit.'
+    Set-SyncFixture "$fakeHome/$direct" $directContents[$trials[-1]]
+    foreach ($rc in 7,6,5,4,3,2,3,4,5,6,7,8,2,5,2) {
         $tag = "v1.2.1-rc$rc"
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
         Assert-SyncTest ([IO.File]::Exists("$fakeHome/$amd") -eq ($tag -ne 'v1.2.1-rc2') -and
             [IO.File]::Exists("$fakeHome/$direct") -eq ($rc -ge 7) -and
-            [IO.File]::ReadAllText("$grants/scnet-max.grant") -ceq 'max reserved' -and
+            ($rc -lt 7 -or [IO.File]::ReadAllText("$fakeHome/$direct") -ceq $directContents[$tag]) -and
+            [IO.File]::ReadAllText("$grants/scnet-max.grant") -ceq 'later reservation' -and
             [IO.File]::ReadAllText("$grants/scnet-glm-flash.grant") -ceq 'flash reserved' -and
             [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
             [IO.File]::ReadAllText($preferences) -ceq $localOrder -and
@@ -456,7 +465,7 @@ source_path = "skills/get-review-theme"
     }
     Assert-SyncBackup $fakeHome $amd 'AMD controls'
     Assert-SyncBackup $fakeHome $amd 'Updated AMD controls'
-    Assert-SyncBackup $fakeHome $direct '# Direct SCNet'
+    foreach ($content in $directContents.Values) { Assert-SyncBackup $fakeHome $direct $content }
     $sourceHome = $fakeHome
     foreach ($tag in $expectedEntries.Keys) {
         $fakeHome = Join-Path $temp "fresh $tag"
