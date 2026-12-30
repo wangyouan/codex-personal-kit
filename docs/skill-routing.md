@@ -4,7 +4,30 @@
 
 所有研究项目，包括本机项目，先由 [research-orchestrator](../skills/research-orchestrator/SKILL.md) 按子任务判断。符合资料要求、能独立验收的跨文件诊断、函数实现和小型测试优先交给 [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md)，无需用户点名。研究判断和真实数据处理继续走原分工。仅作判断时不连接服务器。
 
-一次可完成的公开或合成简报优先[主力机直连 SCNet](../skills/research-orchestrator/references/scnet-direct.md)。SCNet-Max 承担有明确验收标准的小型编程、编写测试和公开资料结构化，GLM-5.3-Flash 仅做低风险分类整理。只用赠额，独立核账，无自动备用。普通未公开材料不送 SCNet。
+一次可完成的公开或合成简报优先[主力机直连 SCNet](../skills/research-orchestrator/references/scnet-direct.md)。SCNet-Max 承担有明确验收标准的小型编程、编写测试和公开资料结构化，GLM-5.3-Flash 仅做低风险分类整理。只用赠额，保留各端保护和内部结算，无自动备用。普通未公开材料不送 SCNet。
+
+## 近期跨机分工 20261230-v1
+
+启用[这份临时配置](../config/research-20261230-v1.psd1)后，研究项目按设备已获授权的入口执行，直至用户另行调整。Codex 组织任务、判断和验收。适合 SCNet 的任务按上文分派。厦大 M4、GLM-5.4 和两种 Flash 分别负责复杂编程与数据、提取整理和批量摘录。Antigravity 留给研究讨论、复杂判断、独立复核或需要另一种观点的场合。常规中英文写作优先由 Codex 完成。rc8 的 `english` 仍是外派角色，仅需另一种英文表达时才选。正式审核使用复核角色和实际前序来源。
+
+用户统一分配额度并通知变更。执行进程不主动查账，不做逐项用量或花费统计与汇报，不增设余量门槛。日常跳过参考文档里的管理诊断和人工用量核对。已有免费保护、授权检查、自动结算、异常停用和审计能力全部保留。无授权的入口跳过，SCNet 失败不重发。不会因此停下无关工作。
+
+### SCNet 故障由技能维护对话统一处理
+
+所有项目遵循[故障分流规则](../rules/scnet-incidents.md)。只报模型、设备入口、失败时间、错误阶段或代码、发送状态和必要的脱敏证据。项目不自行查账、重测、解锁或补发。Windows 直连的 `hold=frozen` 仅影响本笔，其他独立任务可继续使用原模型。若触发安全停用则暂停该入口。已启用近期分工的设备也按下方命令更新一次。安装器会把同一份规则加入本机全局指导，不复制任何故障记录。
+
+### 另一台设备的同步与回退
+
+两机使用同一份仓库文件。由一端维护，另一端只在本地安装。此配置随仓库分发，普通安装、导出和技能快照切换都不会自行改变临时偏好。先在仓库根目录用 PowerShell 7 预览，确认当前设备没有待保留的技能差异后再应用。离线校验默认使用用户目录下 Anaconda 的 `codex` 环境，找不到时使用当前 `python`。环境在其他位置时，两条命令都加 `-ResearchPython` 指定该环境的解释器路径。
+
+```powershell
+.\scripts\install.ps1 -SkillName research-orchestrator -ResearchProfile 20261230-v1 -DryRun
+.\scripts\install.ps1 -SkillName research-orchestrator -ResearchProfile 20261230-v1 -Apply
+```
+
+安装器将研究指导合入本机 `AGENTS.md`，将角色顺序与已有 `research-orchestrator.json` 中的候选取交集，保留停用项。没有共同候选或本机指导区块已改时先解决差异。既有 `routine` 授权单独生效。不同设备可用渠道可以不同。不要复制另一台设备的偏好文件、白名单、凭据、账本或授权，不因安装取得 SCNet 直连或 AMD 权限。
+
+再预览应为零改动。新会话读取指导，之后的派发读取本机偏好。可用本机已配置的 Python 运行 `delegate.py --scope routine --role code` 离线预览，不加 `--apply` 或 `--check`。如需回退，核对安装后有无新编辑，从安装器打印的本机备份目录按文件还原，新增文件只撤销本次新增内容。单独切换 rc8 快照不会撤销此配置。
 
 ## 日常入口
 

@@ -5,7 +5,9 @@ param(
     [switch]$DryRun,
     [switch]$SkipExternal,
     [switch]$RefreshExternal,
-    [ValidateNotNullOrEmpty()][string[]]$SkillName
+    [ValidateNotNullOrEmpty()][string[]]$SkillName,
+    [ValidateSet('20261230-v1')][string]$ResearchProfile,
+    [string]$ResearchPython
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +17,16 @@ if ($SkipExternal -and $RefreshExternal) { throw 'Use either -SkipExternal or -R
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $CodexHome = Resolve-PersonalKitHome $CodexHome $repoRoot
 $manifest = @(Select-PersonalKitSkill $repoRoot $SkillName)
+if ($ResearchProfile) {
+    if ($manifest.Count -ne 1 -or $manifest[0].name -ne 'research-orchestrator') {
+        throw 'Use -ResearchProfile with -SkillName research-orchestrator only.'
+    }
+    if (!$ResearchPython) {
+        $ResearchPython = Join-Path $HOME 'anaconda3/envs/codex/python.exe'
+        if (![IO.File]::Exists($ResearchPython)) { $ResearchPython = 'python' }
+    }
+    . (Join-Path $PSScriptRoot 'research-profile.ps1')
+}
 if (!$Apply) { Write-Host 'Install preview (pass -Apply to write)' }
 
 function Get-PersonalKitCheckout {
@@ -83,6 +95,15 @@ try {
                 $source = Join-Path $repoRoot $entry.source_path
             }
             Get-PersonalKitChanges -Source $source -Root $CodexHome -Relative $relative
+        }
+        if ($ResearchProfile) {
+            if ($Apply) {
+                $folder = 'personal-kit-' + [guid]::NewGuid().ToString('N')
+                $downloadRoot = Join-Path ([IO.Path]::GetTempPath()) $folder
+                Assert-PersonalKitPath $downloadRoot
+                [void][IO.Directory]::CreateDirectory($downloadRoot)
+            }
+            Get-ResearchProfileChanges -Root $CodexHome -Version $ResearchProfile -Stage $downloadRoot -Python $ResearchPython
         }
         if (!$SkillName) {
             foreach ($relative in 'rules','memories/global') {

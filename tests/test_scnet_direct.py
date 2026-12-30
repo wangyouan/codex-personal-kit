@@ -4,6 +4,8 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import socket
+import ssl
 import sys
 import tempfile
 import unittest
@@ -117,7 +119,7 @@ class DirectTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
     def test_request(self):
-        def reserved(*args):
+        def reserved(*args, **kwargs):
             self.http.assert_not_called()
             return TICKET
         self.guard.reserve.side_effect = reserved
@@ -129,11 +131,12 @@ class DirectTests(unittest.TestCase):
         self.assertEqual(headers["Authorization"], "Bearer " + FAKE)
         self.assertEqual(json.loads(body), dict(model=MAX, messages=[{"role":"user","content":TEXT}],
                                                 max_tokens=8192, stream=False))
-        self.guard.reserve.assert_called_once_with(MAX, FAKE, len(body) + 8192 + 4096, False)
+        self.guard.reserve.assert_called_once_with(MAX, FAKE, len(body) + 8192 + 4096, False, body=body)
         self.guard.complete.assert_called_once_with(MAX, FAKE, False, 30, TICKET)
         receipt = json.loads(self.target.read_text(encoding="utf-8"))
         self.assertEqual(receipt["reservation_id"], TICKET)
         self.assertEqual(receipt["text"], "2")
+        self.assertEqual(receipt["status"], "success")
         self.assertNotIn(FAKE, str(receipt))
         self.assertNotIn(TEXT, str(receipt))
 
@@ -169,7 +172,8 @@ class DirectTests(unittest.TestCase):
         self.assertEqual(result["status"], "stopped_do_not_resend")
         self.assertEqual(result["stage"], "ledger")
         self.assertEqual(result["reservation_id"], TICKET)
-        self.guard.mark_stopped.assert_called_once_with(MAX, FAKE, TICKET)
+        self.guard.mark_stopped.assert_called_once_with(MAX, FAKE, TICKET, reason="ledger_write",
+                                                       request_ref=None, suspend=False)
         self.assertFalse(self.target.exists())
         self.http.assert_called_once()
 
@@ -209,7 +213,10 @@ class DirectTests(unittest.TestCase):
     def test_transport_no_retry_or_redirect(self):
         for status in (301, 307, 401, 402, 403, 429, 500, 503):
             self.response.status = status
-            self.assertEqual(self.call(self.write_args)["status"], "stopped_do_not_resend")
+            out = self.call(self.write_args)
+            self.assertEqual(out["status"], "stopped_do_not_resend")
+            self.assertEqual((out["code"], out["http_status"]), ("http_error", status))
+            self.assertEqual(out["hold"], "safety_stop" if status in (401,402,403) else "frozen")
         self.response.status = 200
         self.response.read.side_effect = [b'{"a":1,"a":2}', b"0" * (direct.MAX_BYTES + 1),
                                           TimeoutError("untrusted-error")]
@@ -218,6 +225,51 @@ class DirectTests(unittest.TestCase):
         self.assertEqual(self.http.call_count, 11)
         self.guard.complete.assert_not_called()
         self.assertFalse(self.target.exists())
+
+    def test_transport_phase_and_sanitized_errors(self):
+        client = self.http.return_value
+        for exc, code in ((socket.gaierror(FAKE), "dns"), (ssl.SSLError(FAKE), "tls"),
+                          (TimeoutError(FAKE), "timeout"), (ConnectionRefusedError(FAKE), "connection_refused")):
+            client.connect.side_effect = exc
+            out = self.call(self.write_args)
+            self.assertEqual((out["code"], out["phase"], out["delivery"]), (code, "connect", "not_sent"))
+        client.request.assert_not_called()
+        client.connect.side_effect = None
+        client.getresponse.side_effect = ConnectionResetError(FAKE)
+        out = self.call(self.write_args)
+        self.assertEqual((out["code"], out["phase"], out["delivery"]),
+                         ("connection_reset", "response_headers", "unknown"))
+        client.getresponse.side_effect = None
+        self.response.getheader.side_effect = lambda k, _: "application/json" if k == "Content-Type" else FAKE
+        self.response.length = 40
+        self.response.read.return_value = b"{}"
+        out = self.call(self.write_args)
+        self.assertEqual(out["code"], "short_read")
+        self.assertNotIn("request_ref", out)
+        self.response.length = None
+        self.response.getheader.side_effect = lambda k, _: "application/json" if k == "Content-Type" else "a"*16
+        self.response.read.return_value = b"untrusted-error"
+        out = self.call(self.write_args)
+        self.assertEqual((out["code"],out["request_ref"]), ("invalid_json", "a"*16))
+
+    def test_migrate_only_exact_stopped_request_offline(self):
+        args = ["isolate", "--reservation-id", TICKET]
+        self.assertEqual(self.call(args)["status"], "blocked")
+        self.guard.credential.assert_not_called()
+        self.assertEqual(self.call(args + ["--apply"])["status"], "isolated")
+        self.guard.isolate.assert_called_once_with(MAX, FAKE, TICKET)
+        self.guard.reserve.assert_not_called()
+        self.http.assert_not_called()
+
+    def test_local_rejection_stage_has_no_delivery(self):
+        self.source.write_text("email@example.com", encoding="utf-8")
+        out = self.call(self.write_args)
+        self.assertEqual((out["code"],out["stage"],out["delivery"]), ("input_restricted","input","not_sent"))
+        self.source.write_text("public", encoding="utf-8")
+        self.guard.reserve.side_effect = direct.GuardError("reservation_denied")
+        out = self.call(self.write_args)
+        self.assertEqual((out["code"],out["stage"],out["delivery"]), ("reservation_denied","reserve","not_sent"))
+        self.http.assert_not_called()
 
 
 if __name__ == "__main__":

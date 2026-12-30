@@ -13,6 +13,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "skills/research-orchestrator/sc
 sys.path.insert(0, str(SCRIPTS))
 try:
     import scnet_guard as guard
+    import scnet_direct as direct
 finally:
     sys.path.pop(0)
 
@@ -213,13 +214,133 @@ class ReservationChecks(Fixture):
         for ts, amount, ticket in ((SEEN.isoformat(), 100, rid), (seen, 1, "0"*32),
                                    (seen, 0, rid), (seen, 4001, rid), (seen, True, rid)):
             self.assertRaises(ValueError, guard.reconcile, MAX, KEY, ts, amount, ticket)
-            self.assertEqual(self.status(), ("pending", 41_000))
+            self.assertEqual(self.status(), ("active", 41_000))
+            with guard.locked(MAX, KEY) as data:
+                self.assertEqual(data["frozen"][rid]["reserved"], 4000)
         result = guard.reconcile(MAX, KEY, seen, 100, rid)
         self.assertEqual((result["debited"],result["released"]), (100, 3900))
         self.assertEqual(self.status(), ("active", 44_900))
         self.assertRaises(ValueError, guard.reconcile, MAX, KEY, seen, 100, rid)
         self.assertRaises(ValueError, guard.complete, MAX, KEY, False, 100, rid)
         self.assertEqual(self.status(), ("active", 44_900))
+
+    def test_migration_never_credits_or_takes_an_inflight_request(self):
+        self.legacy_grant("active")
+        rid = guard.reserve(MAX, KEY, 3000, False)
+        self.assertRaises(ValueError, guard.isolate, MAX, KEY, rid)
+        with guard.request_slot(MAX, KEY):
+            self.assertRaises(ValueError, guard.reserve, MAX, KEY, 20, False)
+        with guard.locked(MAX, KEY) as data:
+            data["stopped_at"] = SEEN.isoformat()
+        self.assertRaises(ValueError, guard.isolate, MAX, KEY, "e" * 32)
+        self.assertEqual(self.status(), ("pending", 42_000))
+        guard.isolate(MAX, KEY, rid)
+        self.assertRaises(ValueError, guard.isolate, MAX, KEY, rid)
+        self.assertEqual(self.status(), ("active", 42_000))
+        fresh = guard.reserve(MAX, KEY, 4000, False)
+        guard.complete(MAX, KEY, False, 270, fresh)
+        self.assertEqual(self.status(), ("active", 41_730))
+        with guard.locked(MAX, KEY) as data:
+            self.assertEqual(data["frozen"][rid]["reason"], "legacy_stopped")
+            self.assertEqual(data["frozen"][rid]["reserved"], 3000)
+
+    def test_two_holds_settle_independently_during_another_job(self):
+        self.legacy_grant("active")
+        ids = []
+        for body in (b"job-one", b"job-two"):
+            with guard.request_slot(MAX, KEY):
+                rid = guard.reserve(MAX, KEY, 2000, False, body=body)
+                guard.mark_stopped(MAX, KEY, rid, reason="connection_reset")
+                ids.append(rid)
+        self.assertNotIn(b"job-one", guard._path(MAX).read_bytes())
+        self.assertEqual(self.status(), ("active", 41_000))
+        self.assertRaisesRegex(ValueError, "duplicate_frozen", guard.reserve, MAX, KEY, 10,
+                               False, body=b"job-two")
+        self.clock.return_value += dt.timedelta(seconds=30)
+        ts = self.clock.return_value.isoformat()
+        third = guard.reserve(MAX, KEY, 3500, False)
+        guard.reconcile(MAX, KEY, ts, 100, ids[1])
+        self.assertRaises(ValueError, guard.reconcile, MAX, KEY, ts, 100, ids[1])
+        self.assertEqual(self.status(), ("pending", 39_400))
+        guard.complete(MAX, KEY, False, 300, third)
+        self.assertEqual(self.status(), ("active", 42_600))
+        with guard.locked(MAX, KEY) as data:
+            self.assertEqual(list(data["frozen"]), ids[:1])
+        guard.reconcile(MAX, KEY, ts, 20, ids[0])
+        self.assertEqual(self.status(), ("active", 44_580))
+
+    def test_abandoned_slot_does_not_block_unrelated_work_or_allow_refund(self):
+        self.legacy_grant("active")
+        with guard.request_slot(MAX, KEY):
+            rid = guard.reserve(MAX, KEY, 2500, False, body=b"interrupted")
+            with self.assertRaisesRegex(ValueError, "request_busy"), guard.request_slot(MAX, KEY):
+                self.fail("Concurrent ownership")
+        self.assertEqual(self.status(), ("pending", 42_500))
+        with guard.request_slot(MAX, KEY):
+            self.assertEqual(self.status(), ("active", 42_500))
+            self.assertRaises(ValueError, guard.reconcile, MAX, KEY, SEEN.isoformat(), 1, rid)
+            self.assertRaises(ValueError, guard.complete, MAX, KEY, False, 1, rid)
+            ticket = guard.reserve(MAX, KEY, 2200, False, body=b"independent")
+            guard.complete(MAX, KEY, False, 55, ticket)
+        self.assertEqual(self.status(), ("active", 42_445))
+        with guard.locked(MAX, KEY) as data:
+            self.assertIsNone(data["frozen"][rid]["stopped_at"])
+
+    def test_safety_stop_is_not_undone_by_an_individual_settlement(self):
+        self.legacy_grant("active")
+        rid = guard.reserve(MAX, KEY, 1000, False)
+        guard.mark_stopped(MAX, KEY, rid, reason="http_error", suspend=True)
+        self.clock.return_value += dt.timedelta(seconds=30)
+        guard.reconcile(MAX, KEY, self.clock.return_value.isoformat(), 1, rid)
+        self.assertEqual(self.status(), ("suspended", 44_999))
+        self.assertRaisesRegex(ValueError, "safety_stop", guard.reserve, MAX, KEY, 1, False)
+
+    def test_safety_stop_survives_ledger_lock_contention(self):
+        from types import SimpleNamespace
+        self.legacy_grant("active")
+        def payment_required(key, body, evidence):
+            evidence.update(http_status=402, delivery="response_received")
+            raise guard.GuardError("http_error")
+        with guard.request_slot(MAX, KEY):
+            rid = guard.reserve(MAX, KEY, 3000, False, body=b"one")
+            with guard.locked(MAX, KEY), patch.object(direct, "exchange", payment_required):
+                result = direct.execute(SimpleNamespace(model=MAX), {}, False, KEY, b"one", 30, 3000, rid)
+            self.assertEqual((result["http_status"], result["hold"]), (402, "safety_stop"))
+        with self.assertRaisesRegex(ValueError, "safety_stop"), guard.request_slot(MAX, KEY):
+            self.fail("Safety stop must survive loss of the original process lock")
+        self.assertEqual(self.status(), ("pending", 42_000))
+
+    def test_direct_failure_freezes_only_the_failed_body_then_accepts_another(self):
+        from types import SimpleNamespace
+        self.legacy_grant("active")
+        source, target = self.home / "example", self.home / "answer"
+        args = SimpleNamespace(model=MAX, scnet_free_only=True, action="request", task="test",
+                               input=str(source), output=str(target), cleared_public=True, apply=True)
+        success = {"model": MAX, "choices": [{"finish_reason":"stop",
+                    "message":{"role":"assistant", "content":"17"}}],
+                   "usage":{"prompt_tokens":15, "completion_tokens":5, "total_tokens":20}}
+        with patch.object(direct.delegate, "_preferences", return_value=({}, set())), \
+                patch.object(guard, "credential", return_value=KEY), \
+                patch.object(direct, "exchange", side_effect=[TimeoutError(), success]) as http:
+            source.write_text("Synthetic job 1")
+            first = direct.dispatch(args)
+            self.assertEqual((first["code"], first["hold"]), ("timeout", "frozen"))
+            self.assertFalse(target.exists())
+            self.assertRaisesRegex(ValueError, "duplicate_frozen_request", direct.dispatch, args)
+            source.write_text("Synthetic job 2")
+            second = direct.dispatch(args)
+            self.assertEqual(second["status"], "success")
+            self.assertEqual(http.call_count, 2)
+            self.assertEqual(self.status(), ("active", 45_000 - first["reservation"] - 20))
+            with guard.locked(MAX, KEY) as data:
+                self.assertEqual(list(data["frozen"]), [first["reservation_id"]])
+
+    def test_oversize_hold_storage_cannot_truncate_a_grant(self):
+        self.legacy_grant("active")
+        before = guard._path(MAX).read_bytes()
+        with self.assertRaisesRegex(ValueError, "ledger_full"), guard.locked(MAX, KEY) as data:
+            data["padding"] = "a" * guard.FILE_LIMIT
+        self.assertEqual(guard._path(MAX).read_bytes(), before)
 
     def test_probe_cannot_be_reconciled_to_bypass_audit(self):
         self.confirm()

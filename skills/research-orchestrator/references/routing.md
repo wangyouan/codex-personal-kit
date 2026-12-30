@@ -1,6 +1,6 @@
 # 直接派发与错误切换
 
-本页适用于 `delegate.py`。所有研究项目先由 Codex 判断是否有适合[主力机直连 SCNet](scnet-direct.md)或[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。两条路径仅接收审核过的公开内容或合成样例。SCNet 只用赠额，失败即停。`scnet-max` 与 `scnet-glm-flash` 仅供 `disabled` 和 `--independent-of` 使用，不加入常规目的地、`routine` 或备用链。前者家族未知时停止独立审核，后者排除 GLM 家族。
+本页适用于 `delegate.py`。所有研究项目先由 Codex 判断是否有适合[主力机直连 SCNet](scnet-direct.md)或[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。两条路径仅接收审核过的公开内容或合成样例。SCNet 只用赠额，失败即停止该请求。[单笔冻结](scnet-direct.md#故障分流)不影响其他独立任务。`scnet-max` 与 `scnet-glm-flash` 仅供 `disabled` 和 `--independent-of` 使用，不加入常规目的地、`routine` 或备用链。前者家族未知时停止独立审核，后者排除 GLM 家族。
 
 ## 资料权限
 

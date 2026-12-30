@@ -47,6 +47,9 @@ try {
     $env:USERPROFILE = $env:HOME = Split-Path -Parent $fakeHome
     $env:CODEX_HOME = $fakeHome
     Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter '*.ps1' | Copy-Item -Destination "$repo/scripts" -Force
+    Copy-Item -LiteralPath "$source/config/research-20261230-v1.psd1" -Destination "$repo/config" -Force
+    Copy-Item -LiteralPath "$source/scripts/research_profile.py" -Destination "$repo/scripts" -Force
+    Copy-Item -LiteralPath "$source/rules/scnet-incidents.md" -Destination "$repo/rules" -Force
 
     $skill = 'auto-mining-did'
     $brief = "skills/$skill/assets/trial-brief.md"
@@ -77,6 +80,57 @@ try {
     Invoke-SyncTest install $single
     $backups = Join-Path $fakeHome 'backups/personal-kit'
     Assert-SyncTest (!(Test-Path -LiteralPath $backups) -or !(Get-ChildItem -LiteralPath $backups -Force)) 'Cache triggered backup.'
+
+    # Local research preferences share the install transaction only on explicit opt-in.
+    $profilePython = Join-Path $HOME 'anaconda3/envs/codex/python.exe'
+    if (![IO.File]::Exists($profilePython)) { $profilePython = 'python' }
+    $profileArgs = @('-SkillName','research-orchestrator','-ResearchProfile','20261230-v1','-ResearchPython',$profilePython)
+    $guidance = "$fakeHome/AGENTS.md"
+    $preferences = "$fakeHome/research-orchestrator.json"
+    $consent = "$fakeHome/research-orchestrator.routine.json"
+    $before = '{"disabled":["xmu-m4"],"public":{"bulk":["xmu-kimi-flash"]}}'
+    $allowed = '{"providers":["xmu-glm"]}'
+    Set-SyncFixture $preferences $before
+    Set-SyncFixture $guidance 'Preserve local instructions.'
+    Set-SyncFixture $consent $allowed
+    Invoke-SyncTest install ($profileArgs + '-DryRun')
+    Assert-SyncTest ([IO.File]::ReadAllText($preferences) -ceq $before -and
+        [IO.File]::ReadAllText($guidance) -ceq 'Preserve local instructions.') 'Profile preview wrote files.'
+    Invoke-SyncTest install @('-ResearchProfile','20261230-v1','-Apply') -ExpectFailure
+    Invoke-SyncTest install ($profileArgs + '-Apply')
+    Assert-SyncBackup $fakeHome 'AGENTS.md' 'Preserve local instructions.'
+    Assert-SyncBackup $fakeHome 'research-orchestrator.json' $before
+    $current = Get-Content -LiteralPath $preferences -Raw | ConvertFrom-Json -AsHashtable
+    Assert-SyncTest ($current.public.psbase.Count -eq 13 -and $current.public.code[0] -eq 'xmu-m4' -and
+        ($current.disabled -join ',') -eq 'xmu-m4' -and ($current.public.bulk -join ',') -eq 'xmu-kimi-flash' -and
+        [IO.File]::ReadAllText($guidance).StartsWith('Preserve local instructions.') -and
+        [IO.File]::ReadAllText($consent) -ceq $allowed) 'Profile lost local restrictions or guidance.'
+    $count = @(Get-ChildItem -LiteralPath $backups -Directory).Count
+    Invoke-SyncTest install ($profileArgs + '-Apply')
+    Assert-SyncTest (@(Get-ChildItem -LiteralPath $backups -Directory).Count -eq $count) 'Profile not idempotent.'
+    $block = [IO.File]::ReadAllText("$repo/rules/scnet-incidents.md").TrimEnd()
+    $installed = [IO.File]::ReadAllText($guidance)
+    Assert-SyncTest ($installed.Contains($block)) 'Research profile omitted the shared incident rule.'
+    $withoutRule = $installed.Substring(0, $installed.IndexOf($block)).TrimEnd() + "`n"
+    Set-SyncFixture $guidance $withoutRule
+    Invoke-SyncTest install ($profileArgs + '-Apply')
+    Assert-SyncBackup $fakeHome 'AGENTS.md' $withoutRule
+    Assert-SyncTest ([IO.File]::ReadAllText($guidance) -ceq $installed) 'Existing profile upgrade failed.'
+    Set-SyncFixture $guidance ($withoutRule + '## SCNet 故障分流（local edits）')
+    Invoke-SyncTest install ($profileArgs + '-Apply') -ExpectFailure
+    Set-SyncFixture $guidance $installed
+    Set-SyncFixture $preferences '{"public":{"code":["agy-helium"]}}'
+    Invoke-SyncTest install ($profileArgs + '-Apply') -ExpectFailure
+    foreach ($bad in '{"public":{"code":["xmu-m4","invalid"]}}','{"public":{"code":["xmu-m4","xmu-m4"]}}',
+                     '{"disabled":["xmu-m4"],"disabled":[]}') {
+        Set-SyncFixture $preferences $bad
+        Invoke-SyncTest install ($profileArgs + '-Apply') -ExpectFailure
+        Assert-SyncTest ([IO.File]::ReadAllText($preferences) -ceq $bad) 'Reactivated invalid preferences.'
+    }
+    Set-SyncFixture $preferences $before
+    Set-SyncFixture $guidance '## 研究项目近期分工（local edits）'
+    Invoke-SyncTest install ($profileArgs + '-Apply') -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText($preferences) -ceq $before) 'Partial profile installation.'
 
     # A dangerous late input must block the entire installation before the first update.
     Set-SyncFixture "$fakeHome/$brief" 'previous install'
@@ -405,6 +459,8 @@ source_path = "skills/get-review-theme"
         'v1.2.1-rc6' = 'Free-only SCNet-Max selection'
         'v1.2.1-rc7' = 'Direct SCNet with model-specific free budgets'
         'v1.2.1-rc8' = 'Settle verified SCNet usage'
+        'v1.2.1-rc9' = 'Isolate individual unresolved SCNet requests'
+        'v1.2.1-rc10' = 'Resume SCNet batches by stable record ID'
     }
     $archive = "$fakeHome/archive/personal-kit"
     $previousTag = 'v1.2.1-rc3'
@@ -412,7 +468,15 @@ source_path = "skills/get-review-theme"
     $directContents = @{
         'v1.2.1-rc7' = '# Direct SCNet'
         'v1.2.1-rc8' = '# Updated direct SCNet'
+        'v1.2.1-rc9' = '# Per-request SCNet isolation'
+        'v1.2.1-rc10' = '# Per-request SCNet isolation'
     }
+    $batchScript = 'skills/research-orchestrator/scripts/fixture_scnet_batch.py'
+    $batchGuide = 'skills/research-orchestrator/references/fixture-scnet-batch.md'
+    $projectRun = Join-Path $temp 'local research project/outputs/batch'
+    Set-SyncFixture "$projectRun/progress.json" '{"a":"success","b":"started","c":"failed","d":"pending"}'
+    Set-SyncFixture "$projectRun/a.json" '{"id":"a","answer":37}'
+    $savedRun = Get-PersonalKitFiles -Path $projectRun
     # The grant files are per-device state, outside the managed Codex tree.
     $env:LOCALAPPDATA = Join-Path $env:USERPROFILE 'AppData/Local'
     $grants = Join-Path $env:LOCALAPPDATA 'SCNet'
@@ -429,6 +493,10 @@ source_path = "skills/get-review-theme"
         $options = @()
         if ($tag -ne $trials[-1]) { $options = @('-Version',$tag) }
         if ($directContents.ContainsKey($tag)) { Set-SyncFixture "$repo/$direct" $directContents[$tag] }
+        if ($tag -eq 'v1.2.1-rc10') {
+            Set-SyncFixture "$repo/$batchScript" '# Batch worker'
+            Set-SyncFixture "$repo/$batchGuide" '# Resume by record ID'
+        }
         Invoke-SyncTest $save ($options + '-DryRun')
         Assert-SyncTest (!(Test-Path -LiteralPath "$archive/$tag")) "Preview wrote $tag."
         Invoke-SyncTest $save ($options + '-Apply')
@@ -437,6 +505,8 @@ source_path = "skills/get-review-theme"
             [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$previousTag] -and
             [IO.File]::ReadAllText("$archive/$tag/$amd") -ceq 'Updated AMD controls' -and
             [IO.File]::Exists("$archive/$tag/$direct") -eq [IO.File]::Exists("$repo/$direct") -and
+            [IO.File]::Exists("$archive/$tag/$batchScript") -eq ($tag -eq 'v1.2.1-rc10') -and
+            [IO.File]::Exists("$archive/$tag/$batchGuide") -eq ($tag -eq 'v1.2.1-rc10') -and
             !(Test-Path -LiteralPath "$archive/$tag/SCNet") -and
             ![IO.File]::Exists("$archive/$tag/research-orchestrator.routine.json") -and
             ![IO.File]::Exists("$archive/$tag/research-orchestrator.json")) "$tag changed $previousTag or included local configuration."
@@ -445,26 +515,40 @@ source_path = "skills/get-review-theme"
     }
     Invoke-SyncTest $save @('-Version',$trials[-1],'-Apply') -ExpectFailure
     # A reservation made after the snapshots must survive a downgrade and re-upgrade.
-    Set-SyncFixture "$grants/scnet-max.grant" 'later reservation'
+    Set-SyncFixture "$grants/scnet-max.grant" 'active with one frozen reservation'
+    Set-SyncFixture "$grants/scnet-glm-flash.grant" 'active with two frozen reservations'
+    Set-SyncFixture "$fakeHome/$batchScript" '# local batch edit'
+    Invoke-SyncTest $switch @('-Version','v1.2.1-rc9','-Apply') -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$batchScript") -ceq '# local batch edit') 'Rollback removed a local batch edit.'
+    Set-SyncFixture "$fakeHome/$batchScript" '# Batch worker'
     Set-SyncFixture "$fakeHome/$direct" '# local edit'
+    Invoke-SyncTest $switch @('-Version','v1.2.1-rc8','-Apply') -ExpectFailure
     Invoke-SyncTest $switch @('-Version','v1.2.1-rc7','-Apply') -ExpectFailure
     Invoke-SyncTest $switch @('-Version','v1.2.1-rc6','-Apply') -ExpectFailure
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$direct") -ceq '# local edit') 'Rollback lost a local edit.'
     Set-SyncFixture "$fakeHome/$direct" $directContents[$trials[-1]]
-    foreach ($rc in 7,6,5,4,3,2,3,4,5,6,7,8,2,5,2) {
+    foreach ($rc in 9,10,9,8,9,8,7,6,5,4,3,2,3,4,5,6,7,8,9,10,2,5,2) {
         $tag = "v1.2.1-rc$rc"
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
+        $currentRun = Get-PersonalKitFiles -Path $projectRun
+        Assert-SyncTest ($currentRun.Count -eq 2 -and
+            $currentRun['progress.json'] -eq $savedRun['progress.json'] -and
+            $currentRun['a.json'] -eq $savedRun['a.json']) "$tag modified project progress or results."
         Assert-SyncTest ([IO.File]::Exists("$fakeHome/$amd") -eq ($tag -ne 'v1.2.1-rc2') -and
+            [IO.File]::Exists("$fakeHome/$batchScript") -eq ($rc -ge 10) -and
+            [IO.File]::Exists("$fakeHome/$batchGuide") -eq ($rc -ge 10) -and
             [IO.File]::Exists("$fakeHome/$direct") -eq ($rc -ge 7) -and
             ($rc -lt 7 -or [IO.File]::ReadAllText("$fakeHome/$direct") -ceq $directContents[$tag]) -and
-            [IO.File]::ReadAllText("$grants/scnet-max.grant") -ceq 'later reservation' -and
-            [IO.File]::ReadAllText("$grants/scnet-glm-flash.grant") -ceq 'flash reserved' -and
+            [IO.File]::ReadAllText("$grants/scnet-max.grant") -ceq 'active with one frozen reservation' -and
+            [IO.File]::ReadAllText("$grants/scnet-glm-flash.grant") -ceq 'active with two frozen reservations' -and
             [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
             [IO.File]::ReadAllText($preferences) -ceq $localOrder -and
             [IO.File]::ReadAllText($policy) -ceq $localPolicy) "Incorrect AMD controls or configuration for $tag."
     }
     Assert-SyncBackup $fakeHome $amd 'AMD controls'
     Assert-SyncBackup $fakeHome $amd 'Updated AMD controls'
+    Assert-SyncBackup $fakeHome $batchScript '# Batch worker'
+    Assert-SyncBackup $fakeHome $batchGuide '# Resume by record ID'
     foreach ($content in $directContents.Values) { Assert-SyncBackup $fakeHome $direct $content }
     $sourceHome = $fakeHome
     foreach ($tag in $expectedEntries.Keys) {
@@ -474,6 +558,8 @@ source_path = "skills/get-review-theme"
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
         Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
             [IO.File]::Exists("$fakeHome/$direct") -eq [IO.File]::Exists("$archive/$tag/$direct") -and
+            [IO.File]::Exists("$fakeHome/$batchScript") -eq ($tag -eq 'v1.2.1-rc10') -and
+            [IO.File]::Exists("$fakeHome/$batchGuide") -eq ($tag -eq 'v1.2.1-rc10') -and
             !(Test-Path -LiteralPath "$fakeHome/SCNet") -and
             ![IO.File]::Exists("$fakeHome/research-orchestrator.routine.json") -and
             ![IO.File]::Exists("$fakeHome/research-orchestrator.json")) "Fresh install changed local authorization for $tag."

@@ -4,7 +4,9 @@
 
 | Git 标签或历史节点 | 本机切换参数 | 内容 |
 | --- | --- | --- |
-| 当前工作树（本机试用，未发布） | `-Version v1.2.1-rc8` | [SCNet 逐笔结算](../skills/research-orchestrator/references/scnet-direct.md#逐笔结算和未决请求)，正常回执释放预留差额，未决请求冻结 |
+| 当前工作树（本机试用，未发布） | `-Version v1.2.1-rc10` | [SCNet 批处理断点续跑](../skills/research-orchestrator/references/scnet-batch.md)，按稳定记录 ID 只发送从未开始的独立任务 |
+| 本机试用快照（未发布） | `-Version v1.2.1-rc9` | [SCNet 单笔故障隔离](../skills/research-orchestrator/references/scnet-direct.md)，已停止的未决请求保留整笔预留，其他独立任务可继续 |
+| 本机试用快照（未发布） | `-Version v1.2.1-rc8` | SCNet 逐笔结算，正常回执释放预留差额，未决请求阻止同模型派发 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc7` | [主力机直连 SCNet](../skills/research-orchestrator/references/scnet-direct.md)，两个模型分账、先验收后启用，仅用赠额 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc6` | Codex 可主动选择 [SCNet-Max 免费工作区](../skills/research-orchestrator/references/amd-opencode.md#免费额度保护)，仅用赠额，出错即停 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc5` | [所有研究项目默认考虑 AMD OpenCode](#研究项目的默认分工)，由 Codex 自主选择适合委派的公开或合成子任务 |
@@ -26,6 +28,10 @@ rc6 允许 Codex 在新任务开始时主动选择 SCNet-Max。已核验的免�
 rc7 增加 Windows 本机直连，单轮可验证代码和公开资料结构化优先 SCNet-Max，低风险短文本分类整理可用 GLM-5.3-Flash。只发送经审核公开或合成的简报。两模型独立核验赠额和控制台开关，Max 扣除 AMD 预留。接入前核对合成题回执与抵扣，异常即停。常规目的地和普通材料授权不变。
 
 rc8 保留各设备的份额与仅免费条件。在 Windows 端用唯一编号核对预留和回执，先按用量结算再保存结果。历史账本不追溯，未确认请求不自动解冻。AMD 账本和服务端行为不变。
+
+rc9 在 Windows 直连中隔离单笔故障。已停止但缺少最终回执的普通请求保留原编号和全部预留，同一笔禁止重发。其他独立任务仍须通过原有仅免费、授权、资料和账本检查。故障按阶段分类，项目只提交[脱敏故障摘要](../rules/scnet-incidents.md)，由技能维护对话集中排查。旧未决记录仅在用户明确授权时按[主力机直连说明](../skills/research-orchestrator/references/scnet-direct.md)逐笔隔离，版本切换不会代为处理。
+
+rc10 新增 [scnet_batch.py](../skills/research-orchestrator/scripts/scnet_batch.py)，沿用 rc9 的直连控制器和仅免费保护。批量任务使用稳定的记录 ID，续跑时跳过已成功、已开始、失败或未决的记录，只处理从未开始的独立任务。进度和结果保存在项目本地工作目录。续跑时沿用原批次进度，不要换 ID 或清空记录重发。详见[批处理说明](../skills/research-orchestrator/references/scnet-batch.md)。
 
 主力机在 Codex 主目录的 `AGENTS.md` 中单独保留以下入口，项目文件无需逐个修改。其他设备如需相同默认行为，先备份该文件，再合并以下段落。安装与快照切换脚本不会覆盖全局说明。入口跟随当前安装的技能版本，回到 rc4 可恢复原选用条件。完全撤除此提示时只移除新增段落，保留其他编辑。
 
@@ -61,24 +67,31 @@ rc8 保留各设备的份额与仅免费条件。在 Windows 端用唯一编号�
 
 ## 普通材料分工与交叉审核
 
-当前工作树默认保存为 `v1.2.1-rc8`。保存命令读取当前工作树，遇到重名快照会停止。升级前确认本机已有当前安装版本的完整快照。请勿用当前内容补建旧版，也不要在切换前用单技能安装覆盖旧版。切换只涉及受管技能，仓库的 `ops/` 和服务器上的 OpenCode 部署均保持原样。
+当前工作树默认保存为 `v1.2.1-rc10`。保存命令读取当前工作树，遇到重名快照会停止。升级前确认本机已有当前安装版本的完整快照。请勿用当前内容补建旧版，也不要在切换前用单技能安装覆盖旧版。切换只涉及受管技能，仓库的 `ops/` 和服务器上的 OpenCode 部署均保持原样。
 
 切换前先在本机单独备份模型偏好 `research-orchestrator.json` 和[普通任务授权名单](../skills/research-orchestrator/references/routing.md#本机偏好) `research-orchestrator.routine.json`，记录原本缺失的文件。两份文件均位于 Codex 主目录，快照不包含它们，切换脚本也不会修改它们。若有旧快照名，先按[迁移步骤](#迁移旧快照名)处理。
 
 在仓库根目录用 PowerShell 7 操作。已保存本次快照时跳过前两行。每次核对预览后再应用。
 
 ```powershell
-.\scripts\save-skill-version.ps1 -Version v1.2.1-rc8 -DryRun
-.\scripts\save-skill-version.ps1 -Version v1.2.1-rc8 -Apply
-.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc8 -DryRun
-.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc8 -Apply
+.\scripts\save-skill-version.ps1 -Version v1.2.1-rc10 -DryRun
+.\scripts\save-skill-version.ps1 -Version v1.2.1-rc10 -Apply
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc10 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc10 -Apply
 ```
 
-从 rc8 回退到已保存的 rc7 时执行以下命令。切换前确认没有在途、未决或待核账请求。切换不还原账本、不续额、不改凭据和本机偏好。回退后新请求恢复按完整预留扣减。若继续回退到 rc6 或更早的版本，先核对偏好中的停用项，旧版本无法识别 `scnet-max` 和 `scnet-glm-flash`。
+从 rc10 回退到已保存的 rc9 时，先等在途任务结束，再执行以下命令。回退会移除受管技能中的批处理脚本和指南，保留项目本地的进度与结果。需要继续原批次时，先切回 rc10，再使用原进度和记录 ID 续跑。
 
 ```powershell
-.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc7 -DryRun
-.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc7 -Apply
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc9 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc9 -Apply
+```
+
+从 rc9 回退到已保存的 rc8 时执行以下命令。切换前先等正在执行的请求结束。快照不包含 SCNet 授权、账本和凭据。保留本机授权，不要用历史副本覆盖当前账本。回退不会恢复旧账本、重新授予额度或解除冻结。rc8 沿用账本中的可用部分，后续新故障按 rc8 的规则处理。若继续回退到 rc6 或更早的版本，先核对偏好中的停用项，旧版本无法识别 `scnet-max` 和 `scnet-glm-flash`。
+
+```powershell
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc8 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc8 -Apply
 ```
 
 切换后新开会话。如果还要使用本机旧版 `switch-model-routing.ps1` 在 rc1 和 rc2 之间恢复模型分工，请先按上面的命令回到 rc2。该脚本只识别当时的 rc1 和 rc2。若更早的版本不支持新增模型或角色名单，先按目标版本的本机备份还原两份配置并核对授权，再派发任务。不要自动添加渠道或扩大权限。返回新版时也要核对相应配置。支持普通任务名单的版本在缺少授权时仅使用本机，`v1.2.0` 正式版会忽略这份名单。
@@ -151,7 +164,7 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 ## FormalEcon
 
-以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[本机试用快照](#普通材料分工与交叉审核)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.2.1-rc8`。
+以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[本机试用快照](#普通材料分工与交叉审核)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.2.1-rc10`。
 
 当时的候选快照（现名 `v1.2.0-rc3`）含 26 个技能，可能早于模型偏好更新。`pre-formalecon` 记录升级前实际安装的 26 个技能，`formalecon` 从当时的工作树保存 27 个技能。两者均不包含账户配置、模型偏好、Lean 工具链或编译缓存。模型偏好单独在本机备份，切换只影响受管技能。
 
