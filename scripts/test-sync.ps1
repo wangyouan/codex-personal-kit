@@ -300,7 +300,7 @@ source_path = "skills/get-review-theme"
     Set-SyncFixture "$repo/skills/shared/detail [1].md" 'extra'
     Invoke-SyncTest $save @('-Version','v1.2.0-rc3')
     Assert-SyncTest (!(Test-Path -LiteralPath "$snapshot/v1.2.0-rc3")) 'Preview wrote a snapshot.'
-    foreach ($key in 'JOPLIN_TOKEN', 'XMU_TOKEN_API_KEY', 'DEEPSEEK_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'ANTHROPIC_AUTH_TOKEN') {
+    foreach ($key in 'JOPLIN_TOKEN', 'XMU_TOKEN_API_KEY', 'DEEPSEEK_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_AUTH_TOKEN') {
         Set-SyncFixture "$repo/$orchestrator" ('$env:' + $key + '=synthetic-test-value')
         Invoke-SyncTest $save @('-Apply') -ExpectFailure
         Assert-SyncTest (!(Test-Path -LiteralPath "$snapshot/v1.2.0-rc3")) 'Unsafe snapshot published.'
@@ -450,7 +450,7 @@ source_path = "skills/get-review-theme"
         [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'OpenCode delegation') 'RC2 rollback lost a local edit.'
     Set-SyncFixture "$fakeHome/$amd" 'AMD controls'
 
-    # Keep prior snapshots immutable. Only the latest trial uses the default save name.
+    # Keep prior snapshots immutable. Only the stable release uses the default save name.
     $expectedEntries = [ordered]@{
         'v1.2.1-rc2' = 'flash and cross-platform review'
         'v1.2.1-rc3' = 'OpenCode delegation'
@@ -461,6 +461,8 @@ source_path = "skills/get-review-theme"
         'v1.2.1-rc8' = 'Settle verified SCNet usage'
         'v1.2.1-rc9' = 'Isolate individual unresolved SCNet requests'
         'v1.2.1-rc10' = 'Resume SCNet batches by stable record ID'
+        'v1.2.1-rc11' = 'OpenAI Responses and asynchronous Batch'
+        'v1.3.0' = 'Controlled local OpenCode and campus models'
     }
     $archive = "$fakeHome/archive/personal-kit"
     $previousTag = 'v1.2.1-rc3'
@@ -470,15 +472,30 @@ source_path = "skills/get-review-theme"
         'v1.2.1-rc8' = '# Updated direct SCNet'
         'v1.2.1-rc9' = '# Per-request SCNet isolation'
         'v1.2.1-rc10' = '# Per-request SCNet isolation'
+        'v1.2.1-rc11' = '# Per-request SCNet isolation'
+        'v1.3.0' = '# Per-request SCNet isolation'
     }
     $batchScript = 'skills/research-orchestrator/scripts/fixture_scnet_batch.py'
     $batchGuide = 'skills/research-orchestrator/references/fixture-scnet-batch.md'
+    $openAIBatch = 'skills/research-orchestrator/scripts/fixture_openai_batch.py'
+    $desktop = 'skills/research-orchestrator/scripts/fixture_local_opencode.py'
+    $openAIFiles = @{
+        'skills/research-orchestrator/scripts/fixture_openai_direct.py' = '# Responses worker'
+        $openAIBatch = '# Asynchronous Batch worker'
+        'skills/research-orchestrator/references/fixture-openai-api.md' = '# OpenAI API guide'
+    }
     $projectRun = Join-Path $temp 'local research project/outputs/batch'
     Set-SyncFixture "$projectRun/progress.json" '{"a":"success","b":"started","c":"failed","d":"pending"}'
     Set-SyncFixture "$projectRun/a.json" '{"id":"a","answer":37}'
+    Set-SyncFixture "$projectRun/openai.json" '{"id":"batch_fixture","status":"in_progress"}'
     $savedRun = Get-PersonalKitFiles -Path $projectRun
     # The grant files are per-device state, outside the managed Codex tree.
     $env:LOCALAPPDATA = Join-Path $env:USERPROFILE 'AppData/Local'
+    $apiGrant = Join-Path $env:LOCALAPPDATA 'CodexResearch/openai-grant.json'
+    $hostPin = Join-Path $env:LOCALAPPDATA 'CodexResearch/opencode-host.json'
+    Set-SyncFixture $hostPin '{"fixture":"machine-local"}'
+    Set-SyncFixture $apiGrant '{"fixture":"original"}'
+    Set-SyncFixture "$fakeHome/auth.json" '{"fixture":"ChatGPT"}'
     $grants = Join-Path $env:LOCALAPPDATA 'SCNet'
     Set-SyncFixture "$grants/scnet-max.grant" 'max reserved'
     Set-SyncFixture "$grants/scnet-glm-flash.grant" 'flash reserved'
@@ -497,6 +514,10 @@ source_path = "skills/get-review-theme"
             Set-SyncFixture "$repo/$batchScript" '# Batch worker'
             Set-SyncFixture "$repo/$batchGuide" '# Resume by record ID'
         }
+        if ($tag -eq 'v1.2.1-rc11') {
+            foreach ($path in $openAIFiles.Keys) { Set-SyncFixture "$repo/$path" $openAIFiles[$path] }
+        }
+        if ($tag -eq 'v1.3.0') { Set-SyncFixture "$repo/$desktop" '# Controlled local OpenCode' }
         Invoke-SyncTest $save ($options + '-DryRun')
         Assert-SyncTest (!(Test-Path -LiteralPath "$archive/$tag")) "Preview wrote $tag."
         Invoke-SyncTest $save ($options + '-Apply')
@@ -505,11 +526,18 @@ source_path = "skills/get-review-theme"
             [IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$previousTag] -and
             [IO.File]::ReadAllText("$archive/$tag/$amd") -ceq 'Updated AMD controls' -and
             [IO.File]::Exists("$archive/$tag/$direct") -eq [IO.File]::Exists("$repo/$direct") -and
-            [IO.File]::Exists("$archive/$tag/$batchScript") -eq ($tag -eq 'v1.2.1-rc10') -and
-            [IO.File]::Exists("$archive/$tag/$batchGuide") -eq ($tag -eq 'v1.2.1-rc10') -and
+            [IO.File]::Exists("$archive/$tag/$batchScript") -eq [IO.File]::Exists("$repo/$batchScript") -and
+            [IO.File]::Exists("$archive/$tag/$batchGuide") -eq [IO.File]::Exists("$repo/$batchGuide") -and
+            [IO.File]::Exists("$archive/$tag/$desktop") -eq ($tag -eq 'v1.3.0') -and
+            ![IO.File]::Exists("$archive/$tag/opencode-host.json") -and
+            ![IO.File]::Exists("$archive/$tag/auth.json") -and
+            ![IO.File]::Exists("$archive/$tag/openai-grant.json") -and
             !(Test-Path -LiteralPath "$archive/$tag/SCNet") -and
             ![IO.File]::Exists("$archive/$tag/research-orchestrator.routine.json") -and
             ![IO.File]::Exists("$archive/$tag/research-orchestrator.json")) "$tag changed $previousTag or included local configuration."
+        foreach ($path in $openAIFiles.Keys) {
+            Assert-SyncTest ([IO.File]::Exists("$archive/$tag/$path") -eq [IO.File]::Exists("$repo/$path")) "Wrong $path in snapshot $tag."
+        }
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
         $previousTag = $tag
     }
@@ -517,6 +545,22 @@ source_path = "skills/get-review-theme"
     # A reservation made after the snapshots must survive a downgrade and re-upgrade.
     Set-SyncFixture "$grants/scnet-max.grant" 'active with one frozen reservation'
     Set-SyncFixture "$grants/scnet-glm-flash.grant" 'active with two frozen reservations'
+    Set-SyncFixture $apiGrant '{"fixture":"updated"}'
+    Set-SyncFixture "$fakeHome/$desktop" '# user edit'
+    Invoke-SyncTest $switch @('-Version','v1.2.1-rc11','-Apply') -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$desktop") -ceq '# user edit') 'Rollback lost a local OpenCode edit.'
+    Set-SyncFixture "$fakeHome/$desktop" '# Controlled local OpenCode'
+    Invoke-SyncTest $switch @('-Version','v1.2.1-rc11','-Apply')
+    Assert-SyncTest (![IO.File]::Exists("$fakeHome/$desktop") -and
+        [IO.File]::Exists("$fakeHome/$openAIBatch")) 'RC11 rollback lost the OpenAI controller or kept the local OpenCode adapter.'
+    Invoke-SyncTest $switch @('-Version','v1.3.0','-Apply')
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$desktop") -ceq '# Controlled local OpenCode' -and
+        [IO.File]::ReadAllText($hostPin) -ceq '{"fixture":"machine-local"}') 'Stable upgrade changed host enrollment or missed the adapter.'
+    Assert-SyncBackup $fakeHome $desktop '# Controlled local OpenCode'
+    Set-SyncFixture "$fakeHome/$openAIBatch" '# local OpenAI batch edit'
+    Invoke-SyncTest $switch @('-Version','v1.2.1-rc10','-Apply') -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$openAIBatch") -ceq '# local OpenAI batch edit') 'Rollback lost an OpenAI edit.'
+    Set-SyncFixture "$fakeHome/$openAIBatch" $openAIFiles[$openAIBatch]
     Set-SyncFixture "$fakeHome/$batchScript" '# local batch edit'
     Invoke-SyncTest $switch @('-Version','v1.2.1-rc9','-Apply') -ExpectFailure
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$batchScript") -ceq '# local batch edit') 'Rollback removed a local batch edit.'
@@ -527,14 +571,22 @@ source_path = "skills/get-review-theme"
     Invoke-SyncTest $switch @('-Version','v1.2.1-rc6','-Apply') -ExpectFailure
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$direct") -ceq '# local edit') 'Rollback lost a local edit.'
     Set-SyncFixture "$fakeHome/$direct" $directContents[$trials[-1]]
-    foreach ($rc in 9,10,9,8,9,8,7,6,5,4,3,2,3,4,5,6,7,8,9,10,2,5,2) {
+    foreach ($rc in 10,11,9,10,9,8,9,8,7,6,5,4,3,2,3,4,5,6,7,8,9,10,11,2,5,2) {
         $tag = "v1.2.1-rc$rc"
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
         $currentRun = Get-PersonalKitFiles -Path $projectRun
-        Assert-SyncTest ($currentRun.Count -eq 2 -and
+        Assert-SyncTest ($currentRun.Count -eq 3 -and
+            $currentRun['openai.json'] -eq $savedRun['openai.json'] -and
             $currentRun['progress.json'] -eq $savedRun['progress.json'] -and
             $currentRun['a.json'] -eq $savedRun['a.json']) "$tag modified project progress or results."
+        Assert-SyncTest ([IO.File]::ReadAllText($apiGrant) -ceq '{"fixture":"updated"}' -and
+            [IO.File]::ReadAllText("$fakeHome/auth.json") -ceq '{"fixture":"ChatGPT"}') "$tag changed API authorization or login."
+        foreach ($path in $openAIFiles.Keys) {
+            Assert-SyncTest ([IO.File]::Exists("$fakeHome/$path") -eq ($rc -ge 11) -and
+                ($rc -lt 11 -or [IO.File]::ReadAllText("$fakeHome/$path") -ceq $openAIFiles[$path])) "Incorrect $path for $tag."
+        }
         Assert-SyncTest ([IO.File]::Exists("$fakeHome/$amd") -eq ($tag -ne 'v1.2.1-rc2') -and
+            ![IO.File]::Exists("$fakeHome/$desktop") -and
             [IO.File]::Exists("$fakeHome/$batchScript") -eq ($rc -ge 10) -and
             [IO.File]::Exists("$fakeHome/$batchGuide") -eq ($rc -ge 10) -and
             [IO.File]::Exists("$fakeHome/$direct") -eq ($rc -ge 7) -and
@@ -549,6 +601,7 @@ source_path = "skills/get-review-theme"
     Assert-SyncBackup $fakeHome $amd 'Updated AMD controls'
     Assert-SyncBackup $fakeHome $batchScript '# Batch worker'
     Assert-SyncBackup $fakeHome $batchGuide '# Resume by record ID'
+    foreach ($path in $openAIFiles.Keys) { Assert-SyncBackup $fakeHome $path $openAIFiles[$path] }
     foreach ($content in $directContents.Values) { Assert-SyncBackup $fakeHome $direct $content }
     $sourceHome = $fakeHome
     foreach ($tag in $expectedEntries.Keys) {
@@ -558,11 +611,18 @@ source_path = "skills/get-review-theme"
         Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
         Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
             [IO.File]::Exists("$fakeHome/$direct") -eq [IO.File]::Exists("$archive/$tag/$direct") -and
-            [IO.File]::Exists("$fakeHome/$batchScript") -eq ($tag -eq 'v1.2.1-rc10') -and
-            [IO.File]::Exists("$fakeHome/$batchGuide") -eq ($tag -eq 'v1.2.1-rc10') -and
+            [IO.File]::Exists("$fakeHome/$batchScript") -eq [IO.File]::Exists("$archive/$tag/$batchScript") -and
+            [IO.File]::Exists("$fakeHome/$batchGuide") -eq [IO.File]::Exists("$archive/$tag/$batchGuide") -and
+            [IO.File]::Exists("$fakeHome/$desktop") -eq ($tag -eq 'v1.3.0') -and
+            [IO.File]::ReadAllText($hostPin) -ceq '{"fixture":"machine-local"}' -and
+            ![IO.File]::Exists("$fakeHome/auth.json") -and
+            [IO.File]::ReadAllText($apiGrant) -ceq '{"fixture":"updated"}' -and
             !(Test-Path -LiteralPath "$fakeHome/SCNet") -and
             ![IO.File]::Exists("$fakeHome/research-orchestrator.routine.json") -and
             ![IO.File]::Exists("$fakeHome/research-orchestrator.json")) "Fresh install changed local authorization for $tag."
+        foreach ($path in $openAIFiles.Keys) {
+            Assert-SyncTest ([IO.File]::Exists("$fakeHome/$path") -eq [IO.File]::Exists("$archive/$tag/$path")) "Wrong $path in fresh install of $tag."
+        }
     }
 
     # Recreate the old pair of snapshot names in a separate profile.

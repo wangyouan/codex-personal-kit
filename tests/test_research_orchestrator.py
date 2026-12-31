@@ -582,9 +582,29 @@ class RoutingTests(unittest.TestCase):
                     self.assertEqual(self.http.call_args.kwargs["max_tokens"], delegate.BUDGETS[role][0])
                 self.catalog.assert_not_called()
 
+    def test_long_reviews_filter_direct_fallback_and_respect_consent(self):
+        self.preferences.write_text(json.dumps({"public": {"theory": ["xmu-m4", "agy-neon"]}}))
+        self.routine("xmu-m4", "agy-neon")
+        for role in ("review", "theory", "code-review", "check"):
+            args = ["--role", role] + (["--long"] if role == "check" else [])
+            routes = self.invoke("--scope", "public", *args)["routes"]
+            self.assertTrue(routes)
+            for route in routes:
+                self.assertIn(route["provider"], cli.AGY_MODELS.keys() | cli.CODEBUDDY_MODELS.keys())
+        self.assertEqual(self.invoke("--scope", "routine", "--role", "theory",
+                                     "--independent-of", "agy-neon", ok=False)["status"], "no_route")
+        self.run.side_effect = RuntimeError("unavailable")
+        result = self.invoke("--scope", "public", "--role", "theory", "--apply", ok=False)
+        self.assertEqual([r["provider"] for r in result["routes"]], ["agy-neon"])
+        self.http.assert_not_called()
+        self.catalog.assert_not_called()
+
     def test_no_flash_review_even_as_fallback_or_on_campus(self):
         for role in ("review", "theory", "code-review", "check", "code", "email", "writing", "english"):
             for scope in ("public", "campus", "local"):
+                if scope != "public" and role in ("review", "theory", "code-review"):
+                    self.assertEqual(self.invoke("--scope", scope, "--role", role, ok=False)["status"], "no_route")
+                    continue
                 report = self.invoke("--scope", scope, "--role", role)
                 self.assertFalse(any("flash" in route["model"] for route in report["routes"]))
             for provider in ("xmu", "xmu-deepseek", "xmu-kimi-flash", "codebuddy-free"):

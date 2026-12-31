@@ -438,7 +438,27 @@ class TextEndpointTests(unittest.TestCase):
         conn = self.https.return_value
         reply = conn.getresponse.return_value = response({})
         reply.read1.side_effect = [raw[:split], raw[split:], b""]
-        return api.request_text(provider, XMU[provider], PROMPT, 600, max_tokens=32768)
+        return api.request_text(provider, (XMU | api.XMU_OC_MODELS)[provider], PROMPT, 600, max_tokens=32768)
+
+    def test_opencode_campus_model_and_stream_identity(self):
+        expected = {
+            "xmu-kimi-pro": ("kimi-k3.1-pro", "Kimi"),
+            "xmu-doubao-pro": ("doubao-seed-2-1-pro", "Doubao"),
+            "xmu-doubao-turbo": ("doubao-seed-2-1-turbo", "Doubao"),
+            "xmu-qwen-max": ("qwen3.8-max", "Qwen"),
+            "xmu-glm53": ("glm-5.3", "GLM"),
+        }
+        self.assertEqual(api.XMU_MODELS, XMU)
+        self.assertEqual(api.XMU_OC_MODELS, {p: m for p, (m, _) in expected.items()})
+        for provider, (model, owner) in expected.items():
+            with self.subTest(provider=provider):
+                self.assertEqual(api.XMU_OC_FAMILIES[provider], owner.casefold())
+                frames = [{"model": model, "choices": [{"delta": {"content": "长回答"}}]},
+                          {"choices": [{"delta": {}, "finish_reason": "stop"}]}]
+                self.assertEqual(self.stream(*frames, provider=provider)["text"], "长回答")
+                frames[1]["model"] = "glm-5.4"
+                with self.assertRaises(RuntimeError):
+                    self.stream(*frames, provider=provider)
 
     def test_stream_accepts_id_on_generation_or_control_frames(self):
         provider = "xmu-kimi-flash"

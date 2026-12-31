@@ -4,7 +4,11 @@
 
 所有研究项目，包括本机项目，先由 [research-orchestrator](../skills/research-orchestrator/SKILL.md) 按子任务判断。符合资料要求、能独立验收的跨文件诊断、函数实现和小型测试优先交给 [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md)，无需用户点名。研究判断和真实数据处理继续走原分工。仅作判断时不连接服务器。
 
-一次可完成的公开或合成简报优先[主力机直连 SCNet](../skills/research-orchestrator/references/scnet-direct.md)。SCNet-Max 承担有明确验收标准的小型编程、编写测试和公开资料结构化，GLM-5.3-Flash 仅做低风险分类整理。只用赠额，保留各端保护和内部结算，无自动备用。普通未公开材料不送 SCNet。
+主力机对可公开或合成的单份研究简报使用[本机 OpenCode](../skills/research-orchestrator/references/local-opencode.md)按任务选定一个来源。新增厦大 Pro、Max 等入口仅供本机受控脚本使用。独立复核同时排除前序平台和家族。保留分段结果及终止事件，失败时不自动重发或改投。
+
+一次可完成的常规公开或合成简报优先[主力机直连 SCNet](../skills/research-orchestrator/references/scnet-direct.md)。SCNet-Max 承担有明确验收标准的小型编程、编写测试和公开资料结构化，GLM-5.3-Flash 仅做低风险分类整理。只用赠额，保留各端保护和内部结算，无自动备用。普通未公开材料不送 SCNet。
+
+仅已授权主力机可用[OpenAI 官方赠额 API](../skills/research-orchestrator/references/openai-api.md)。需要细读、推导或计量复算的公开或合成任务可直接选 Astra，复杂证据提取与指标分类用 Terra。异步 Batch 只提交一次。订阅赠额由组织统一抵扣，不按设备复制额度，不查余额、不启用付费。与 Codex 同平台。下方跨机配置不包含 OpenAI 授权，备用机不部署此入口。
 
 ## 近期跨机分工 20261230-v1
 

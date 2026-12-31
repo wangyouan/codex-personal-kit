@@ -1,6 +1,6 @@
 ---
 name: research-orchestrator
-description: 所有研究项目拆分任务时使用，包括本机项目、研究编程、数据处理、调试、测试和复现。Codex 按任务自主选择 SCNet 免费直连、AMD OpenCode 或常规分工。也用于写作、表格、邮件、独立复核和调整模型分工或授权。
+description: 所有研究项目拆分任务时使用，包括本机项目、研究编程、数据处理、调试、测试和复现。按权限选择主力机 OpenCode（GPT、厦大、SCNet）、AMD OpenCode、批处理或常规分工。也用于写作、表格、邮件、独立复核和调整模型分工或授权。
 ---
 
 # 研究协作与独立复核
@@ -11,8 +11,12 @@ description: 所有研究项目拆分任务时使用，包括本机项目、研�
 
 每个研究项目拆分实质任务时都考虑 AMD OpenCode，包括纯本机项目。由 Codex 根据任务和材料决定，无需用户提及 AMD、指定模型或逐次确认。用户指定的范围、只读要求、禁止外发或限定本机等约束优先。判断阶段不联网、不查额度。
 
-- **一次可完成的公开任务**。仅对经审核可公开或合成的简报，在免费保护有效时优先[主力机直连 SCNet](references/scnet-direct.md)。可独立核验的小型编程、编写测试和结构化公开资料优先 SCNet-Max，低风险短文本分类或整理用 GLM-5.3-Flash。由 Codex 选模型，无需用户点名。直连也会外发，严禁提交私有或未公开材料。两条 SCNet 路径都只用赠额，禁止付费和自动重发。
-- **多条独立的公开或合成记录**。在 Windows 直连时用[按记录 ID 续跑](references/scnet-batch.md)，同一批次固定本地进度目录。先记录开始再逐条调用。续跑只处理从未开始的 ID，跳过成功、失败、未决和中断项。不要换目录或改 ID 重发。
+- **主力机统一入口**。单份公开或合成研究简报通过[本机 OpenCode](references/local-opencode.md)指定一个来源。只有发送前明确的临时连接故障可由控制器再连一次。不要手工重发、自动改投、把密钥写进 OpenCode 或直接启动默认模型。
+- **厦大研究分工**。本机 OpenCode 处理分期 DID、识别审查与金融推导时先考虑 Kimi K3.1 Pro。需要紧凑的公式复算可选千问 Max，中文结果措辞与样本选择辨析可选豆包 Pro。复杂编程保留 M4，证据整理用 GLM-5.4，短提取用 Kimi Flash。按[任务选择与复核](references/local-opencode.md#厦大任务选择)事先选定，同一厦大平台的其他模型不充当独立复核。
+- **独立长推理、理论设计和长文审查**。按[长任务分段与验收](references/routing.md#长任务分段与验收)选择本机 OpenCode 或获准的 AGY CLI，需要多步文件证据时考虑受控 AMD OpenCode。非 GPT 裸 API 不作这类任务的默认主备。理论用 `theory`，审查用 `review` 或 `code-review`，长复算在 delegate.py 用 `check --long`。常规短提取和批处理沿用原路径。
+- **GPT 直连保留**。仅在已授权的 Windows 主力机，按需调用[OpenAI 订阅赠额 API](references/openai-api.md)，同样逐段核对结束状态和交付内容。理论推导、计量核验、论文和代码疑点用 Astra，复杂文献提取、指标歧义和证据核对用 Terra。急件用 Responses，多条独立且可等待的记录可用原生 Batch。只发审核过的公开或合成简报。无授权即跳过，不查余额、不转付费。失败或未决不重发。已有批次只读取回。Codex 与两个 API 模型同属 OpenAI，不能互作独立复核。
+- **常规单次公开任务**。仅对经审核可公开或合成的简报，在免费保护有效时优先[主力机直连 SCNet](references/scnet-direct.md)。可独立核验的小型编程、编写测试和结构化公开资料优先 SCNet-Max，低风险短文本分类或整理用 GLM-5.3-Flash。由 Codex 选模型，无需用户点名。直连也会外发，严禁提交私有或未公开材料。两条 SCNet 路径都只用赠额，禁止付费和自动重发。
+- **多条独立的公开或合成记录**。在 Windows 直连 SCNet 时用[按记录 ID 续跑](references/scnet-batch.md)，同一批次固定本地进度目录。先记录开始再逐条调用。续跑只处理从未开始的 ID，跳过成功、失败、未决和中断项。不要换目录或改 ID 重发。
 - **需要工具的公开任务**。能独立描述、用公开或合成输入复现、有明确验收标准，且需要跨文件查找、迭代修改或运行小型 Python 测试时，按[AMD 委派与验收](references/amd-opencode.md)直接派发。只读排错明确选 `diagnose`，授权的函数实现、重构、补测试和修复选 `agent`。使用 `amdserver-access` 核对访问边界。Codex 审查返回的证据和补丁，在本机复测后按授权整合。
 - **主任务与常规分工**。Codex 负责研究判断、审稿与验收，复杂编程可用厦大 M4。简单改动本机完成，其他写作与提取按下文分工。查实时作业、查库和正式估计用项目指定环境，服务器操作走授权 SSH。无需为这些任务连接 AMD。
 - **混合任务按子任务拆开**。能用合成例子独立测试的部分可委派，原始数据、未公开文稿和私有代码留在原授权范围内。无法安全拆分就按原权限完成。对同一任务不要同时派发两份，AMD 不自动接管失败请求。
@@ -41,8 +45,8 @@ description: 所有研究项目拆分任务时使用，包括本机项目、研�
 | 日常执行、常规编程 | `execute`、`code` 优先厦大 M4，代码备用 Helium High。复杂代码可指定 `agy-helium-xhigh`。 |
 | 提取、台账、表格 | `extract` 和 `organize` 优先厦大 GLM-5.4。`data` 优先厦大 M4。批量分类或同构摘录用 `bulk`，先厦大 DeepSeek Flash，再厦大 Kimi K3.2 Flash。可用 `--table` 在本地执行 CSV 筛列、按键去重、排序或分组汇总。 |
 | 中文、邮件、英文 | `writing` 和 `email` 优先 GLM-5.4，英文 `english` 先用 Kimi，再用 Neon High。学生邮件参照 `chinese-email-writing`，只拟稿，准确区分建议、已布置任务和已发送内容。涉及学术判断先确定结论，再整理措辞。 |
-| 审稿、代码审核、复算 | 论文 `review` 优先 CodeBuddy Kimi K3.1 Pro，代码 `code-review` 优先 CodeBuddy GLM-5.4。`check` 优先厦大 M4。数值与代码用本机算式和最小用例核实。所有审核含备用都禁用 Flash。 |
-| 理论挑战和选题 | `theory` 优先 Gemini Neon，另选 Kimi 或 M4。Codex 决定证据能支持哪种表述。 |
+| 审稿、代码审核、复算 | 长审查按上文分段，短 `check` 可用厦大 M4。数值与代码用本机算式和最小用例核实。所有审核含备用都禁用 Flash。 |
+| 理论挑战和选题 | `theory` 优先 AGY Neon。Codex 决定证据能支持哪种表述。 |
 
 ## 执行与验收
 

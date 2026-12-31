@@ -2,6 +2,10 @@
 
 本页适用于 `delegate.py`。所有研究项目先由 Codex 判断是否有适合[主力机直连 SCNet](scnet-direct.md)或[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。两条路径仅接收审核过的公开内容或合成样例。SCNet 只用赠额，失败即停止该请求。[单笔冻结](scnet-direct.md#故障分流)不影响其他独立任务。`scnet-max` 与 `scnet-glm-flash` 仅供 `disabled` 和 `--independent-of` 使用，不加入常规目的地、`routine` 或备用链。前者家族未知时停止独立审核，后者排除 GLM 家族。
 
+独立长推理先选[可验收的 Harness](#长任务分段与验收)。主力机保留公开与合成任务的[OpenAI 赠额入口](openai-api.md)。`openai-astra` 和 `openai-terra` 只可作为本机 `disabled` 项或复核前序来源，`codex` 仅作前序来源。三者统一按 OpenAI 平台和 GPT 家族排除。默认顺序、`--providers`、`routine` 及备用链均不新增 OpenAI。
+
+[本机 OpenCode](local-opencode.md) 专用的 `xmu-kimi-pro`、`xmu-doubao-pro`、`xmu-qwen-max`、`xmu-doubao-turbo`、`xmu-glm53` 在 `delegate.py` 中仅用于 `disabled` 和 `--independent-of`。均属厦大平台，分别归入 Kimi、豆包、千问、豆包和 GLM 家族。不得作为直连目的地，不能加入普通材料授权或备用链。
+
 ## 资料权限
 
 - 普通工作直接用 `routine`。本人未发表的文稿、标书和一般往来可按本机授权分工。只发完成任务所需的简报。模型调用不会把文稿公开发布，但会把简报传给选定的服务，服务商可能留存内容。
@@ -51,10 +55,10 @@
 | `bulk` 同构批量任务 | 厦大 DeepSeek Flash → 厦大 Kimi K3.2 Flash → Helium Low → 本机千问 |
 | `code` 编程 | 厦大 M4 → Helium High → CodeBuddy M4 → CodeBuddy Kimi |
 | `data` 复杂数据 | 厦大 M4 → Helium High → CodeBuddy M4 → Helium XHigh |
-| `review` 论文审阅 | CodeBuddy Kimi → Helium High → Neon High → CodeBuddy M4 → CodeBuddy GLM-5.4 → 厦大 M4 |
-| `code-review` 代码审阅 | CodeBuddy GLM-5.4 → Helium High → 厦大 M4 → CodeBuddy M4 → CodeBuddy Kimi |
+| `review` 论文审阅 | CodeBuddy Kimi → Helium High → Neon High → CodeBuddy M4 → CodeBuddy GLM-5.4 |
+| `code-review` 代码审阅 | CodeBuddy GLM-5.4 → Helium High → CodeBuddy M4 → CodeBuddy Kimi |
 | `check` 数值复算 | 厦大 M4 → 厦大 GLM-5.4 → CodeBuddy M4 → CodeBuddy GLM-5.4 → Helium High |
-| `theory` 理论与反例 | Neon High → CodeBuddy Kimi → 厦大 M4 → CodeBuddy M4 |
+| `theory` 理论与反例 | Neon High → CodeBuddy Kimi → CodeBuddy M4 |
 | `writing` 中文 | 厦大 GLM-5.4 → CodeBuddy GLM-5.4 → CodeBuddy Kimi → CodeBuddy M4 |
 | `email` 只拟稿 | 厦大 GLM-5.4 → CodeBuddy GLM-5.4 → Helium High |
 | `english` 英文 | CodeBuddy Kimi → Neon High |
@@ -83,6 +87,25 @@ if ($first.status -eq 'success') {
 ## 调用
 
 在本地工作区使用 PowerShell 7 和 Python 3.10+。`$python` 为本机解释器，`$worker` 为本技能下的 `scripts/delegate.py`。输入 UTF-8 简报最多 16 KiB，省略文件名时从标准输入读。不要把凭据或简报内容放在命令行参数里。
+
+## 长任务分段与验收
+
+独立理论设计用 `theory`，论文或代码长审用 `review`、`code-review`，长推理复算用 `check --long`。这些角色默认只保留本机偏好和权限交集内的 CLI，含备用。无合格候选时返回 `no_route`，由 Codex 在原范围核查并说明缺口。仅用户明确指定、已获授权的例外才用显式名单直连。不可借普通写作或执行角色绕过。其他角色的 `--long` 只调预算。SCNet 短结构化提取与按 ID 续跑不变。
+
+1. 主力机公开或合成单任务优先用[受控 OpenCode](local-opencode.md)，每段独立 `--job-dir`。需要其他观点或普通授权材料可用获准的 AGY CLI，按编号用 `delegate.py --output` 写不同文件。需要核对多个公开或合成文件时，可另选 [AMD 工作区](amd-opencode.md) 的 `diagnose`，保持严格验主机、授权模型和免费保护。换入口不会改变来源家族或解除供应商上限。
+2. 先列独立问题、证据版本和分段交付清单。为每段固定任务 ID 和输入摘要，发送前记录开始，独立保存结果与终态。恢复只发从未开始的段。可用时保留会话或作业号，AMD 仅从已验收成功的 job 按原范围续接新步骤。失败、锁忙、超时、流断、未决或缺段都停下核实，不自动续写、改 ID 重发或跨入口补发。
+3. 记录渠道、实际模型、请求上限、可见的终止原因与错误阶段。沿用已有回执和成本审计，不另查余额、估算费用或逐任务报账。OpenAI Responses 检查 `status`、`incomplete_details` 和最终消息，Batch 逐条验收。兼容接口看 `finish_reason`，Claude 看 `stop_reason`，Gemini 看 `finishReason`。长度终止与正常结束分开，推理可能占生成预算。HTTP 200、CLI 零退出或工具完成均不足以证明正文完整。
+4. 先看持久化文件，再看预览。分开记录超时、短读、服务端长度上限和格式校验失败。`invalid` 可来自协议、内容或解析失败，缺少原始结束字段就记未知。逐段核对编号、必填字段、末尾标记与推导闭合；CLI 未提供终态时注明并做内容核验。缺项不得宣称完成。
+
+离线教学例。给两段分别约定末行 `END A`、`END B`。终端只显示 A 时，先在两个保存文件中找标记并核对各段证据。B 文件齐全说明预览省略。若 B 只有半段且返回 `length`，记录 B 生成受限。若只有 `invalid`，保留现场，原因待核。
+
+以下预览不读取简报、不发请求。比较普通复算、长复算和同平台排除后的候选。若无合格候选，预期返回 `no_route`。
+
+```powershell
+& $python -B $worker --scope routine --role check
+& $python -B $worker --scope routine --role check --long
+& $python -B $worker --scope routine --role theory --independent-of agy-neon
+```
 
 ## 输出预算
 

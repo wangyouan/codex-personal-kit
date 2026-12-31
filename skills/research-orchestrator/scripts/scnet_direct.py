@@ -12,6 +12,7 @@ import ssl
 import sys
 
 import amd_oc
+import oc_connect
 import delegate
 import scnet_guard as guard
 from scnet_guard import MAX, FLASH, PROVIDERS, CST, GuardError, require
@@ -60,7 +61,7 @@ def exchange(key, body, evidence):
     # Fixed TLS destination, no configurable base URL, redirects, tools or retries.
     with closing(http.client.HTTPSConnection("api.scnet.cn", timeout=120)) as conn:
         evidence.update(phase="connect", delivery="not_sent")
-        conn.connect()
+        oc_connect.connect(conn)
         evidence.update(phase="send", delivery="unknown")
         conn.request("POST", "/api/llm/v1/chat/completions", body,
                      {"Content-Type": "application/json", "Authorization": "Bearer " + key})

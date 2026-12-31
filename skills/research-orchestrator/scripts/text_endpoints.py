@@ -21,13 +21,27 @@ XMU_MODELS = {
     "xmu-deepseek": "deepseek-v4.1-flash",
     "xmu-kimi-flash": "kimi-k3.2-flash",
 }
+# Public-only OpenCode routes. Keep these out of delegate.py's direct allowlist.
+XMU_OC_MODELS = {
+    "xmu-kimi-pro": "kimi-k3.1-pro",
+    "xmu-doubao-pro": "doubao-seed-2-1-pro",
+    "xmu-qwen-max": "qwen3.8-max",
+    "xmu-doubao-turbo": "doubao-seed-2-1-turbo",
+    "xmu-glm53": "glm-5.3",
+}
 _XMU_OWNERS = {
     XMU_MODEL: "GLM",
     XMU_MODELS["xmu-m4"]: "minimax",
     XMU_MODELS["xmu-glm"]: "GLM",
     XMU_MODELS["xmu-deepseek"]: "DeepSeek",
     XMU_MODELS["xmu-kimi-flash"]: "Kimi",
+    XMU_OC_MODELS["xmu-kimi-pro"]: "Kimi",
+    XMU_OC_MODELS["xmu-doubao-pro"]: "Doubao",
+    XMU_OC_MODELS["xmu-doubao-turbo"]: "Doubao",
+    XMU_OC_MODELS["xmu-qwen-max"]: "Qwen",
+    XMU_OC_MODELS["xmu-glm53"]: "GLM",
 }
+XMU_OC_FAMILIES = {provider: _XMU_OWNERS[mid].casefold() for provider, mid in XMU_OC_MODELS.items()}
 _MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 # A 32K-token stream can carry hundreds of bytes of JSON metadata per token.
 _MAX_STREAM_BYTES = 24 * 1024 * 1024
@@ -245,7 +259,7 @@ def _stream_result(raw, model):
     ]}
 
 
-def _exchange(provider, path, deadline, payload=None):
+def _exchange(provider, path, deadline, payload=None, *, connect=None):
     headers = {"Accept": "application/json"}
     body = None
     if payload is not None:
@@ -266,7 +280,10 @@ def _exchange(provider, path, deadline, payload=None):
     try:
         with closing(conn):
             conn.set_debuglevel(0)
-            conn.connect()
+            if connect is None:
+                conn.connect()
+            else:
+                connect(conn)
             conn.sock.settimeout(_remaining(deadline))
             # Once request() begins, even a write failure may mean the model
             # received the prompt. Never treat an ambiguous POST as retryable.
@@ -311,7 +328,7 @@ def _exchange(provider, path, deadline, payload=None):
         data = json.loads(raw.decode("utf-8-sig"))
     except ValueError:
         raise _Failure(_http_error(status, posting) if status != 200 else "invalid")
-    if provider in XMU_MODELS and isinstance(data, dict):
+    if (provider in XMU_MODELS or provider in XMU_OC_MODELS) and isinstance(data, dict):
         code = _xmu_error(data, status)
         if code:
             raise _Failure(code)
@@ -358,9 +375,11 @@ def _tokens(value):
     return value if type(value) is int and value >= 0 else None
 
 
-def request_text(provider: str, model: str, prompt: str, timeout: int, max_tokens: int | None = None) -> dict:
+def request_text(provider: str, model: str, prompt: str, timeout: int, max_tokens: int | None = None,
+                 *, connect=None) -> dict:
     """Return generated text and optional token counts, or a redacted RuntimeError."""
-    if ((provider, model) not in (("ollama", OLLAMA_MODEL), ("deepseek-pro", DEEPSEEK_MODEL), *XMU_MODELS.items())
+    if ((provider, model) not in (("ollama", OLLAMA_MODEL), ("deepseek-pro", DEEPSEEK_MODEL),
+                                *XMU_MODELS.items(), *XMU_OC_MODELS.items())
             or type(timeout) is not int or timeout <= 0
             or (max_tokens is not None and (type(max_tokens) is not int or max_tokens <= 0))
             or not isinstance(prompt, str) or not prompt.strip()):
@@ -391,7 +410,8 @@ def request_text(provider: str, model: str, prompt: str, timeout: int, max_token
             else:
                 if max_tokens and max_tokens >= 8192:
                     payload.update(stream=True, stream_options={"include_usage": True})
-                data = _exchange(provider, "/v1/chat/completions", deadline, payload)
+                data = _exchange(provider, "/v1/chat/completions", deadline, payload,
+                                 **({"connect": connect} if connect is not None else {}))
             if data.get("model") != model or len(data["choices"]) != 1:
                 raise _Failure("invalid")
             choice = data["choices"][0]

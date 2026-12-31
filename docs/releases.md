@@ -1,10 +1,12 @@
 # 技能版本与本机回退
 
-最新正式版为 [v1.2.0](https://github.com/wangyouan/codex-personal-kit/releases/tag/v1.2.0)，含 27 个自管技能、432 个可移植文件。见[完整发布说明](release-v1.2.0.md)。清单 `[kit]` 中的 `version = 2` 表示清单格式。
+最新正式版为 [v1.3.0](https://github.com/wangyouan/codex-personal-kit/releases/tag/v1.3.0)，含 27 个自管技能、450 个可移植文件。见[完整发布说明](release-v1.3.0.md)。清单 `[kit]` 中的 `version = 2` 表示清单格式。
 
 | Git 标签或历史节点 | 本机切换参数 | 内容 |
 | --- | --- | --- |
-| 当前工作树（本机试用，未发布） | `-Version v1.2.1-rc10` | [SCNet 批处理断点续跑](../skills/research-orchestrator/references/scnet-batch.md)，按稳定记录 ID 只发送从未开始的独立任务 |
+| `v1.3.0` 正式版 | `-Version v1.3.0` | [主力机 OpenCode](../skills/research-orchestrator/references/local-opencode.md)、AMD 工作区、跨平台复核、赠额保护和断点续跑 |
+| 本机试用快照（未单独发布） | `-Version v1.2.1-rc11` | 研究编排器可按需使用 [OpenAI 官方 Responses API 和原生异步 Batch API](../skills/research-orchestrator/references/openai-api.md)，保留 SCNet 现有分工 |
+| 本机试用快照（未发布） | `-Version v1.2.1-rc10` | [SCNet 批处理断点续跑](../skills/research-orchestrator/references/scnet-batch.md)，按稳定记录 ID 只发送从未开始的独立任务 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc9` | [SCNet 单笔故障隔离](../skills/research-orchestrator/references/scnet-direct.md)，已停止的未决请求保留整笔预留，其他独立任务可继续 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc8` | SCNet 逐笔结算，正常回执释放预留差额，未决请求阻止同模型派发 |
 | 本机试用快照（未发布） | `-Version v1.2.1-rc7` | [主力机直连 SCNet](../skills/research-orchestrator/references/scnet-direct.md)，两个模型分账、先验收后启用，仅用赠额 |
@@ -32,6 +34,10 @@ rc8 保留各设备的份额与仅免费条件。在 Windows 端用唯一编号�
 rc9 在 Windows 直连中隔离单笔故障。已停止但缺少最终回执的普通请求保留原编号和全部预留，同一笔禁止重发。其他独立任务仍须通过原有仅免费、授权、资料和账本检查。故障按阶段分类，项目只提交[脱敏故障摘要](../rules/scnet-incidents.md)，由技能维护对话集中排查。旧未决记录仅在用户明确授权时按[主力机直连说明](../skills/research-orchestrator/references/scnet-direct.md)逐笔隔离，版本切换不会代为处理。
 
 rc10 新增 [scnet_batch.py](../skills/research-orchestrator/scripts/scnet_batch.py)，沿用 rc9 的直连控制器和仅免费保护。批量任务使用稳定的记录 ID，续跑时跳过已成功、已开始、失败或未决的记录，只处理从未开始的独立任务。进度和结果保存在项目本地工作目录。续跑时沿用原批次进度，不要换 ID 或清空记录重发。详见[批处理说明](../skills/research-orchestrator/references/scnet-batch.md)。
+
+rc11 在本机试用 [OpenAI 官方 API](../skills/research-orchestrator/references/openai-api.md)。研究编排器可按任务需要和本机授权，通过 [openai_direct.py](../skills/research-orchestrator/scripts/openai_direct.py) 使用 Responses API，通过 [openai_batch.py](../skills/research-orchestrator/scripts/openai_batch.py) 提交原生异步 Batch 作业。独立复核须排除同平台和同模型家族，OpenAI API 与 Codex 属于同一平台。SCNet 分工、资料限制和仅免费保护保持不变。
+
+两个 OpenAI 入口共享组织赠额，不查询余额、不充值、不回退到付费渠道。本机脚本无法指定平台扣款来源，只有确认组织没有付费余额、自动充值或后付费渠道时才能启用。API 密钥仅保留在本机，Codex 继续使用 ChatGPT 登录。
 
 主力机在 Codex 主目录的 `AGENTS.md` 中单独保留以下入口，项目文件无需逐个修改。其他设备如需相同默认行为，先备份该文件，再合并以下段落。安装与快照切换脚本不会覆盖全局说明。入口跟随当前安装的技能版本，回到 rc4 可恢复原选用条件。完全撤除此提示时只移除新增段落，保留其他编辑。
 
@@ -67,15 +73,29 @@ rc10 新增 [scnet_batch.py](../skills/research-orchestrator/scripts/scnet_batch
 
 ## 普通材料分工与交叉审核
 
-当前工作树默认保存为 `v1.2.1-rc10`。保存命令读取当前工作树，遇到重名快照会停止。升级前确认本机已有当前安装版本的完整快照。请勿用当前内容补建旧版，也不要在切换前用单技能安装覆盖旧版。切换只涉及受管技能，仓库的 `ops/` 和服务器上的 OpenCode 部署均保持原样。
+正式版从干净的 `v1.3.0` 标签工作树保存，默认快照名为 `v1.3.0`。保存命令读取当前工作树，遇到重名快照会停止。升级前确认本机已有当前安装版本的完整快照。请勿用当前内容补建旧版，也不要在切换前用单技能安装覆盖旧版。切换只涉及受管技能，仓库的 `ops/` 和服务器上的 OpenCode 部署均保持原样。
 
 切换前先在本机单独备份模型偏好 `research-orchestrator.json` 和[普通任务授权名单](../skills/research-orchestrator/references/routing.md#本机偏好) `research-orchestrator.routine.json`，记录原本缺失的文件。两份文件均位于 Codex 主目录，快照不包含它们，切换脚本也不会修改它们。若有旧快照名，先按[迁移步骤](#迁移旧快照名)处理。
 
 在仓库根目录用 PowerShell 7 操作。已保存本次快照时跳过前两行。每次核对预览后再应用。
 
 ```powershell
-.\scripts\save-skill-version.ps1 -Version v1.2.1-rc10 -DryRun
-.\scripts\save-skill-version.ps1 -Version v1.2.1-rc10 -Apply
+.\scripts\save-skill-version.ps1 -Version v1.3.0 -DryRun
+.\scripts\save-skill-version.ps1 -Version v1.3.0 -Apply
+.\scripts\switch-skill-version.ps1 -Version v1.3.0 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.3.0 -Apply
+```
+
+如需回到 rc11，先等在途任务结束，确认已有该设备的快照。早期 rc11 快照可能不含主力机 OpenCode。保留登记文件、模型偏好、每笔回执和进度目录，避免重复发送。切换后新开会话。
+
+```powershell
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc11 -DryRun
+.\scripts\switch-skill-version.ps1 -Version v1.2.1-rc11 -Apply
+```
+
+从 rc11 回退到已保存的 rc10 时，先等本机调用脚本退出。回退会移除 OpenAI 的两个脚本和指南，保留 SCNet 批处理功能。切换不修改本机凭据、登录状态、授权或项目记录，也不会取消或重提已交给 OpenAI 的批次。需要取回结果时，切回 rc11 并沿用原批次编号和本地记录。
+
+```powershell
 .\scripts\switch-skill-version.ps1 -Version v1.2.1-rc10 -DryRun
 .\scripts\switch-skill-version.ps1 -Version v1.2.1-rc10 -Apply
 ```
@@ -164,7 +184,7 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 ## FormalEcon
 
-以下步骤对应历史提交 `c3c6c1e`。当前工作树请使用[本机试用快照](#普通材料分工与交叉审核)的快照名。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.2.1-rc10`。
+以下步骤对应历史提交 `c3c6c1e`。当前版本见[升级与回退](#普通材料分工与交叉审核)。若从 26 个技能直接升级，可以先保存 `pre-formalecon`，然后将下面命令中独立的 `-Version formalecon` 改为 `-Version v1.3.0`。
 
 当时的候选快照（现名 `v1.2.0-rc3`）含 26 个技能，可能早于模型偏好更新。`pre-formalecon` 记录升级前实际安装的 26 个技能，`formalecon` 从当时的工作树保存 27 个技能。两者均不包含账户配置、模型偏好、Lean 工具链或编译缓存。模型偏好单独在本机备份，切换只影响受管技能。
 
@@ -206,6 +226,6 @@ RC3 包保持原样。工作树增加点名调用个人 DeepSeek Pro 的两个�
 
 ## 其他设备
 
-Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.1.0 v1.2.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
+Git 标签保存仓库源码，本机快照不上传。可用 `git diff --stat v1.2.0 v1.3.0` 比较已发布版本。只需查看历史文件时可用 `git show v1.1.0:skills-manifest.toml`。
 
 新克隆可按[安装说明](../README.md#install-on-a-computer)操作。若只需受管技能且受管范围完全为空，也可以先保存当前工作树对应的快照，再切换到该快照。没有历史快照的机器不能直接退回历史版本。常规安装与回备跳过归档包，不会清理其他设备已有的旧入口。

@@ -10,13 +10,18 @@ import time
 
 import table_worker
 from cli_workers import AGY_MODELS, CODEBUDDY_MODELS, POOLS, check_quota, read_quota, request_cli
-from text_endpoints import DEEPSEEK_MODEL, OLLAMA_MODEL, XMU_MODELS, TruncatedReply, read_xmu_models, request_text
+from text_endpoints import (DEEPSEEK_MODEL, OLLAMA_MODEL, XMU_MODELS, XMU_OC_FAMILIES,
+                            TruncatedReply, read_xmu_models, request_text)
 
 
 PERSONAL = {"deepseek-pro": DEEPSEEK_MODEL, "claude-deepseek": DEEPSEEK_MODEL}
 # Separate free-only controllers. These IDs can be blocked or cited as prior
 # work, never selected as destinations here. Max's family is unverified.
 SCNET_FAMILIES = {"scnet-max": None, "scnet-glm-flash": "glm"}
+# Codex is a prior identity only. The two separate OpenAI channels may
+# also be disabled locally. None of these IDs grants a delegation route.
+OPENAI_FAMILIES = {"openai-astra": "gpt", "openai-terra": "gpt", "codex": "gpt"}
+PRIOR_ONLY = SCNET_FAMILIES.keys() | OPENAI_FAMILIES.keys() | XMU_OC_FAMILIES.keys()
 MODELS = {
     "ollama": OLLAMA_MODEL,
     **PERSONAL,
@@ -118,7 +123,8 @@ def _preferences():
     public, disabled = config.get("public", {}), config.get("disabled", [])
     if not isinstance(public, dict) or not isinstance(disabled, list):
         raise ValueError
-    if any(not isinstance(p, str) or (p not in MODELS and p not in SCNET_FAMILIES) for p in disabled):
+    disableable = (MODELS.keys() | PRIOR_ONLY) - {"codex"}
+    if any(not isinstance(p, str) or p not in disableable for p in disabled):
         raise ValueError
     blocked = set(disabled)
     if blocked & {"agy-helium", "agy-helium-high"}:
@@ -151,9 +157,11 @@ def _platform(provider):
     """A CLI forwarding to a personal endpoint shares that endpoint's platform."""
     if provider in SCNET_FAMILIES:
         return "scnet"
+    if provider in OPENAI_FAMILIES:
+        return "openai"
     if provider in PERSONAL:
         return "deepseek"
-    if provider in XMU_MODELS:
+    if provider in XMU_MODELS or provider in XMU_OC_FAMILIES:
         return "xmu"
     if provider in CODEBUDDY_MODELS:
         return "codebuddy"
@@ -166,10 +174,14 @@ def _model_family(provider):
     """Conservatively group related versions, including cross-platform aliases."""
     if provider in SCNET_FAMILIES:
         return SCNET_FAMILIES[provider]
+    if provider in OPENAI_FAMILIES:
+        return OPENAI_FAMILIES[provider]
+    if provider in XMU_OC_FAMILIES:
+        return XMU_OC_FAMILIES[provider]
     model = MODELS[provider]
     if model == "mm-m4":
         return "minimax"
-    for family in ("minimax", "glm", "kimi", "deepseek", "gemini", "claude"):
+    for family in ("minimax", "glm", "kimi", "deepseek", "gemini", "claude", "gpt"):
         if model.startswith(family + "-"):
             return family
     return model
@@ -279,7 +291,7 @@ def dispatch(args):
     if args.independent_of is not None:
         previous = args.independent_of.split(",")
         if (args.check or args.role not in REVIEW_ROLES
-                or any(p not in MODELS and p not in SCNET_FAMILIES for p in previous)):
+                or any(p not in MODELS and p not in PRIOR_ONLY for p in previous)):
             return {"status": "invalid_request"}
         platforms = {_platform(p) for p in previous}
         families = {_model_family(p) for p in previous}
@@ -287,6 +299,13 @@ def dispatch(args):
             return {"status": "no_route"}
         providers = tuple(p for p in providers
                           if _platform(p) not in platforms and _model_family(p) not in families)
+        if not providers:
+            return {"status": "no_route"}
+    # Preserve old preference files, but never fall through to a bare API
+    # during an implicit long review. AMD workspaces use a separate controller.
+    if (not args.check and args.providers is None and args.role in REVIEW_ROLES
+            and (args.role != "check" or args.long)):
+        providers = tuple(p for p in providers if p in AGY_MODELS or p in CODEBUDDY_MODELS)
         if not providers:
             return {"status": "no_route"}
     if args.xmu_max_tokens is not None and (
@@ -380,12 +399,14 @@ def main(argv=None):
     parser.add_argument("--role", choices=ROLES, default="execute")
     parser.add_argument("--scope", choices=("local", "campus", "routine", "public", "approved"),
                         help="Default local for briefs. Bare --check queries enabled providers.")
-    parser.add_argument("--independent-of", help="Exclude every prior platform and model family from review, using actual provider IDs (comma-separated)")
+    parser.add_argument("--independent-of", help="Exclude prior platforms and families from review. "
+                        "Use actual provider IDs (comma-separated), including prior-only IDs: "
+                        + ",".join(sorted(PRIOR_ONLY)))
     parser.add_argument("--input", default="-", help="Short UTF-8 brief or - for stdin")
     parser.add_argument("--table", help="Local CSV. Send the header and task only. Requires a new .csv output.")
     parser.add_argument("--output", help="New reply file, required for local, campus and routine. Omits text from stdout.")
     parser.add_argument("--long", action="store_true",
-                        help="Use the complex-task budget (32768 XMU tokens, 1200 seconds) without changing role or providers")
+                        help="Use the complex-task budget. Long check joins theory/review/code-review in default CLI-only routing.")
     parser.add_argument("--xmu-max-tokens", type=int, help="Override XMU output ceiling (1 to 32768 tokens)")
     parser.add_argument("--timeout", type=int, help="Override per-attempt timeout (1 to 1200 seconds)")
     mode = parser.add_mutually_exclusive_group()
