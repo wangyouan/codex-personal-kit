@@ -22,6 +22,22 @@ def _parse(text, code):
         raise ValueError(code) from None
 
 
+def loopback_denied(events):
+    """Recognize a single local OpenCode transport error, never echo CLI text."""
+    try:
+        with events.open("rb") as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            return False
+        event = _parse(raw.decode("utf-8"), "invalid_event")
+        return (isinstance(event, dict) and event.get("type") == "error"
+                and isinstance(event.get("error"), dict)
+                and isinstance(event["error"].get("message"), str)
+                and "Transport: EACCES: Unable to connect" in event["error"]["message"])
+    except (OSError, ValueError):
+        return False
+
+
 def _check_body(text, marker, ids):
     if marker is not None:
         # A marker, if requested, is a separate trailer after the payload.

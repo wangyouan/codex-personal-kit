@@ -89,7 +89,7 @@ python -B -X utf8 $ws --input ./demo.json --output ./demo-result.json --cleared-
 
 ## 免费额度保护
 
-SCNet-Max 可由 Codex 在派发前主动选择，无需用户逐次指定。AMD 上仅限工作区，不加入短简报、`delegate.py`、普通任务授权名单或自动备用链。续接沿用上次模型和资料权限。单次公开文本任务可优先[主力机直连](scnet-direct.md)，同一账户的赠额不能重复分配。AMD 不使用 SCNet 的 GLM-5.3-Flash。
+SCNet-Max 可由 Codex 在派发前主动选择，无需用户逐次指定。AMD 上仅限工作区，不加入短简报、`delegate.py`、普通任务授权名单或自动备用链。续接沿用上次模型和资料权限。单次公开短文本任务可优先用[主力机 MCP](opencode-mcp.md)，同一账户的赠额不能重复分配。AMD 不使用 SCNet 的 GLM-5.3-Flash。
 
 1. 仅在[控制台](https://www.scnet.cn/ui/console/index.html#/llm/free-credit)已核验该账号 SCNet-Max 的“仅使用免费额度”开关、尚有赠额且 AMD 限时授权有效时使用。平台开关负责防止扣款，远端账本按凭据、期限和剩余预算逐次拦截。账本并非实时平台余额，不能检测其他客户端关闭开关。账号、开关或状态存疑时暂停，核实后再用。不能按每日标称额度推断可用量。
 2. 由 Codex 在请求中明确写 `"model":"SCNet-Max"` 并在预览和执行时都加 `--scnet-free-only`。脚本不会仅凭标志推测模型。`--apply` 仍需 `--cleared-public`。例中 `public-check.json` 是仅包含已审核样例的独立请求，两行分别用于离线预览和一次实际委派。

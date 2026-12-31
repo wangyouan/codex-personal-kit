@@ -97,8 +97,11 @@ def dispatch(args):
     events = job / "events.partial.jsonl"
     work = job / "controller"
     work.mkdir()
+    invoked = False
 
     def invoke():
+        nonlocal invoked
+        invoked = True
         record.update(status="stopped_do_not_resend", delivery="unknown")
         with oc_connect.retry_scope() as state:
             result = oc_sources.run(args.provider, args.task, raw, work, apply=True, max_output=args.max_output)
@@ -130,6 +133,9 @@ def dispatch(args):
         gpt.write_new(job / "result.json", dict(final, text=answer["text"]))
         record = final
     except (Exception, KeyboardInterrupt) as exc:
+        if (not invoked and isinstance(exc, GuardError) and str(exc) == "cli_exit"
+                and record["delivery"] == "not_sent" and oc_events.loopback_denied(events)):
+            record.update(stage="local_bridge", code="loopback_access_denied", cli_code="cli_exit")
         record.setdefault("code", str(exc) if isinstance(exc, GuardError) else "local_failure")
         record.setdefault("provider_finish", "unknown")
     gpt.write_new(job / "status.json", record)

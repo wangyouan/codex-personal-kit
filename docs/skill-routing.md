@@ -2,11 +2,11 @@
 
 先看要交付什么，再选对应工具。用户指定的软件、文件、样本、归档位置及停止点优先。一个任务有多个交付时，只在需要的阶段交接。读取说明不启动实证、发送邮件、编辑文库或归档。
 
-所有研究项目，包括本机项目，先由 [research-orchestrator](../skills/research-orchestrator/SKILL.md) 按子任务判断。符合资料要求、能独立验收的跨文件诊断、函数实现和小型测试优先交给 [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md)，无需用户点名。研究判断和真实数据处理继续走原分工。仅作判断时不连接服务器。
+所有研究项目，包括本机项目，先由 [research-orchestrator](../skills/research-orchestrator/SKILL.md) 按子任务判断。符合资料要求、能独立验收且确需访问文件或运行测试的任务优先交给 [AMD OpenCode](../skills/research-orchestrator/references/amd-opencode.md)，无需用户点名。研究判断和真实数据处理继续走原分工。仅作判断时不连接服务器。
 
-已授权主力机拆分新任务时，优先把可公开传输或合成的高难度子问题交给 [GPT 赠额入口](../skills/research-orchestrator/references/openai-api.md)。单份简报用[本机 OpenCode](../skills/research-orchestrator/references/local-opencode.md) 的 `--provider openai-auto --grant-only`。按任务选定一个实际模型，Astra 做理论反例、识别审查、数值复算和疑难代码，Terra 做复杂证据提取与歧义判读。独立且可等待的同类复杂记录优先原生 Batch。仅限无付费来源的原授权，禁止查余额、付费回退和重发。备用机和服务器不部署。
+已授权主力机拆分新任务时，优先把可公开传输或合成的高难度子问题交给 [GPT 赠额入口](../skills/research-orchestrator/references/openai-api.md)。已授权的短简报优先用 [OpenCode MCP](../skills/research-orchestrator/references/opencode-mcp.md) 的 `openai-astra`。只有另行授权的[本机 CLI](../skills/research-orchestrator/references/local-opencode.md) 使用 `--provider openai-auto --grant-only`。按任务选定一个实际模型，Astra 做理论反例、识别审查、数值复算和疑难代码，Terra 做复杂证据提取与歧义判读。独立且可等待的同类复杂记录优先原生 Batch。仅限无付费来源的原授权，禁止查余额、付费回退和重发。备用机和服务器不部署。
 
-一次可完成的常规公开或合成简报优先[主力机直连 SCNet](../skills/research-orchestrator/references/scnet-direct.md)。SCNet-Max 承担有明确验收标准的小型编程、编写测试和公开资料结构化，GLM-5.3-Flash 仅做低风险分类整理。只用赠额，保留各端保护和内部结算，无自动备用。普通未公开材料不送 SCNet。
+常规公开或合成短简报优先按上文 MCP 入口选 `scnet-max`。[直连](../skills/research-orchestrator/references/scnet-direct.md)与批处理保留原有范围。SCNet-Max 承担有明确验收标准的小型编程、编写测试和公开资料结构化，GLM-5.3-Flash 仅做低风险分类整理。只用赠额，保留各端保护和内部结算，无自动备用。普通未公开材料不送 SCNet。
 
 GPT 与 Codex 同平台同家族。需要异平台复核时，用真实前序来源同时排除同平台和同家族。例如对 Astra 的公开识别分析可用厦大 Kimi Pro 和 `--independent-of openai-astra`。若前序包含 Codex，也一并列出。本机临时停用、普通稿件授权和原有批量任务均保持不变。
 

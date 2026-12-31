@@ -166,6 +166,42 @@ class LocalTests(unittest.TestCase):
         self.assertTrue((self.job / "source.partial.json").is_file())
         self.assertFalse((self.job / "result.json").exists())
 
+    def test_local_denial_only_before_controller(self):
+        msg = "Transport: EACCES: Unable to connect. sentinel"
+        raw = json.dumps({"type": "error", "error": {"message": msg}})
+
+        def fail(exe, mid, prompt, invoke, events):
+            events.write_text(raw, encoding="utf-8")
+            if self.job.name == "after":
+                invoke()
+            raise oc.GuardError("cli_exit")
+
+        self.launch.side_effect = fail
+        with patch.object(oc.oc_sources.endpoints, "request_text", return_value={"text": "37"}) as request:
+            result = self.run_job("--apply", "--cleared-public")
+            request.assert_not_called()
+            self.assertEqual((result["stage"], result["code"], result["cli_code"]),
+                             ("local_bridge", "loopback_access_denied", "cli_exit"))
+            self.assertEqual((result["status"], result["delivery"], result["provider_finish"]),
+                             ("blocked", "not_sent", "unknown"))
+            self.assertNotIn("sentinel", json.dumps(result))
+            self.assertFalse((self.job / "result.json").exists())
+            self.job = self.dir / "after"
+            late = self.run_job("--apply", "--cleared-public")
+            self.assertEqual((late["status"], late["code"], late["delivery"]),
+                             ("stopped_do_not_resend", "cli_exit", "response_received"))
+            self.assertEqual(request.call_count, 1)
+
+    def test_do_not_infer_denial_from_ambiguous_cli_output(self):
+        path = self.dir / "events"
+        self.assertFalse(oc.oc_events.loopback_denied(path))
+        msg = "Transport: EACCES: Unable to connect"
+        error = json.dumps({"type": "error", "error": {"message": msg}})
+        for raw in [msg, error[:-1], error + "\n" + error, error.replace("EACCES", "ECONNREFUSED"),
+                    error.replace('"type": "error"', '"type": "text"'), " " * 65536 + error]:
+            path.write_bytes(raw.encode())
+            self.assertFalse(oc.oc_events.loopback_denied(path))
+
     def test_no_secret_in_process(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "<token>", "XMU_TOKEN_API_KEY": "<token>",
                                      "OPENCODE_CONFIG": "dummy", "SystemRoot": "C:/Windows"}):

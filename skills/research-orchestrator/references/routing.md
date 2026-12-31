@@ -1,6 +1,6 @@
 # 直接派发与错误切换
 
-本页适用于 `delegate.py`。先按[技能入口](../SKILL.md#所有研究项目的默认分工)拆分任务。已授权主力机的高价值公开或合成任务优先使用 GPT。其余工作由 Codex 判断是否有适合[主力机直连 SCNet](scnet-direct.md)或[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。两条路径仅接收审核过的公开内容或合成样例。SCNet 只用赠额，失败即停止该请求。[单笔冻结](scnet-direct.md#故障分流)不影响其他独立任务。`scnet-max` 与 `scnet-glm-flash` 仅供 `disabled` 和 `--independent-of` 使用，不加入常规目的地、`routine` 或备用链。前者家族未知时停止独立审核，后者排除 GLM 家族。
+本页的命令适用于 `delegate.py`。已授权的短简报优先按 [OpenCode MCP](opencode-mcp.md) 直接调用，不把 MCP 目的地放进本脚本的备用链。先按[技能入口](../SKILL.md#所有研究项目的默认分工)拆分任务。已授权主力机的高价值公开或合成任务优先使用 GPT。其余工作由 Codex 判断是否有适合[主力机直连 SCNet](scnet-direct.md)或[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。两条路径仅接收审核过的公开内容或合成样例。SCNet 只用赠额，失败即停止该请求。[单笔冻结](scnet-direct.md#故障分流)不影响其他独立任务。`scnet-max` 与 `scnet-glm-flash` 仅供 `disabled` 和 `--independent-of` 使用，不加入常规目的地、`routine` 或备用链。前者家族未知时停止独立审核，后者排除 GLM 家族。
 
 独立长推理先选[可验收的 Harness](#长任务分段与验收)。主力机[OpenAI 赠额入口](openai-api.md) 独立于本脚本。以下限制适用于 `delegate.py`。`openai-astra` 和 `openai-terra` 只可作为本机 `disabled` 项或复核前序来源，`codex` 仅作前序来源。三者统一按 OpenAI 平台和 GPT 家族排除。默认顺序、`--providers`、`routine` 及备用链均不新增 OpenAI。
 
@@ -92,7 +92,7 @@ if ($first.status -eq 'success') {
 
 独立理论设计用 `theory`，论文或代码长审用 `review`、`code-review`，长推理复算用 `check --long`。这些角色默认只保留本机偏好和权限交集内的 CLI，含备用。无合格候选时返回 `no_route`，由 Codex 在原范围核查并说明缺口。仅用户明确指定、已获授权的例外才用显式名单直连。不可借普通写作或执行角色绕过。其他角色的 `--long` 只调预算。SCNet 短结构化提取与按 ID 续跑不变。
 
-1. 主力机公开或合成单任务优先用[受控 OpenCode](local-opencode.md)，每段独立 `--job-dir`。需要其他观点或普通授权材料可用获准的 AGY CLI，按编号用 `delegate.py --output` 写不同文件。需要核对多个公开或合成文件时，可另选 [AMD 工作区](amd-opencode.md) 的 `diagnose`，保持严格验主机、授权模型和免费保护。换入口不会改变来源家族或解除供应商上限。
+1. 能完整表述的公开或合成短简报优先用 [MCP](opencode-mcp.md)。需要较长输入且另获授权时使用[本机 CLI](local-opencode.md)，每段独立 `--job-dir`。需要其他观点或普通授权材料可用获准的 AGY CLI，按编号用 `delegate.py --output` 写不同文件。需要核对多个公开或合成文件时，可另选 [AMD 工作区](amd-opencode.md) 的 `diagnose`，保持严格验主机、授权模型和免费保护。换入口不会改变来源家族或解除供应商上限。
 2. 先列独立问题、证据版本和分段交付清单。为每段固定任务 ID 和输入摘要，发送前记录开始，独立保存结果与终态。恢复只发从未开始的段。可用时保留会话或作业号，AMD 仅从已验收成功的 job 按原范围续接新步骤。失败、锁忙、超时、流断、未决或缺段都停下核实，不自动续写、改 ID 重发或跨入口补发。
 3. 记录渠道、实际模型、请求上限、可见的终止原因与错误阶段。沿用已有回执和成本审计，不另查余额、估算费用或逐任务报账。OpenAI Responses 检查 `status`、`incomplete_details` 和最终消息，Batch 逐条验收。兼容接口看 `finish_reason`，Claude 看 `stop_reason`，Gemini 看 `finishReason`。长度终止与正常结束分开，推理可能占生成预算。HTTP 200、CLI 零退出或工具完成均不足以证明正文完整。
 4. 先看持久化文件，再看预览。分开记录超时、短读、服务端长度上限和格式校验失败。`invalid` 可来自协议、内容或解析失败，缺少原始结束字段就记未知。逐段核对编号、必填字段、末尾标记与推导闭合；CLI 未提供终态时注明并做内容核验。缺项不得宣称完成。

@@ -4,7 +4,7 @@
 
 ## 选择任务
 
-在主力机拆分新任务时，先找能提高研究质量的独立子问题。对已审核可公开或合成的复杂任务主动派发，不等用户指定或其他入口报错。单份优先用[本机 OpenCode](local-opencode.md#派发) 的 `--provider openai-auto --grant-only`。由 Codex 选任务类型，脚本按下表选定唯一模型。直接使用 Responses 或 Batch 时仍传完整模型名。
+在主力机拆分新任务时，先找能提高研究质量的独立子问题。对已审核可公开或合成的复杂任务主动派发，不等用户指定或其他入口报错。单份短文本优先用 [OpenCode MCP](opencode-mcp.md) 的 `openai-astra`。另行授权的[本机 OpenCode 命令行](local-opencode.md#派发)按下表自动选型，使用 `--provider openai-auto --grant-only`。由 Codex 选任务类型，脚本按下表选定唯一模型。直接使用 Responses 或 Batch 时仍传完整模型名。
 
 | 任务 | 入口 |
 |---|---|
@@ -18,7 +18,7 @@
 
 ## 运行
 
-在项目本地工作目录使用 Anaconda `codex` 环境和 PowerShell 7。仅原控制器持有密钥并直接连接 `api.openai.com`。主力机[受控 OpenCode](local-opencode.md) 是单次 Responses 任务的首选前端，不能取代赠额校验。下面的直连命令和 Batch 不通过外部 CLI，不自动重试。项目的 OneDrive 目录只归档经核定可保留的成果。把输入和回执保存在不入库的本地目录。
+在项目本地工作目录使用 Anaconda `codex` 环境和 PowerShell 7。仅原控制器持有密钥并直接连接 `api.openai.com`。[MCP](opencode-mcp.md) 与[本机 CLI](local-opencode.md) 都保留原有赠额校验。下面的直连命令和 Batch 不通过外部 CLI，不自动重试。项目的 OneDrive 目录只归档经核定可保留的成果。把输入和回执保存在不入库的本地目录。
 
 ```powershell
 $scripts = Join-Path $HOME '.codex/skills/research-orchestrator/scripts'
