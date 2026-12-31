@@ -14,7 +14,7 @@ import oc_bridge
 import oc_connect
 import oc_events
 import oc_sources
-from openai_direct import write_new
+import openai_direct as gpt
 from scnet_batch import local
 from scnet_guard import GuardError, require
 
@@ -51,8 +51,12 @@ def validate(args):
     p = args.provider
     if p.startswith("openai-"):
         require(args.grant_only, "grant_only_required")
+    else:
+        require(not args.grant_only, "grant_provider_mismatch")
     if p.startswith("scnet-"):
         require(args.scnet_free_only, "free_only_required")
+    else:
+        require(not args.scnet_free_only, "free_provider_mismatch")
     check_prior(p, args.independent_of)
     if args.ids is not None:
         items = args.ids.split(",")
@@ -72,6 +76,11 @@ def validate(args):
 
 
 def dispatch(args):
+    # Resolve before consent, exclusions and receipts. Never try a second provider.
+    if args.provider == "openai-auto":
+        require(args.task in gpt.TASKS, "model_task_mismatch")
+        provider = gpt.PROVIDERS[gpt.TASKS[args.task]]
+        args = argparse.Namespace(**(vars(args) | {"provider": provider}))
     raw, job = validate(args)
     model = oc_sources.MODELS[args.provider]
     info = dict(job=job.name, provider=args.provider, model=model, task=args.task,
@@ -82,7 +91,7 @@ def dispatch(args):
     require(args.cleared_public, "clearance_required")
     exe = executable()
     job.mkdir()
-    write_new(job / "started.json", dict(info, at=datetime.now(timezone.utc).isoformat(),
+    gpt.write_new(job / "started.json", dict(info, at=datetime.now(timezone.utc).isoformat(),
                                         sha256=hashlib.sha256(raw).hexdigest()))
     record = dict(info, status="blocked", delivery="not_sent")
     events = job / "events.partial.jsonl"
@@ -102,7 +111,7 @@ def dispatch(args):
         for name in ("response_id", "reservation_id"):
             if name in result:
                 record[name] = result[name]
-        write_new(job / "source.partial.json", result)
+        gpt.write_new(job / "source.partial.json", result)
         return result
 
     try:
@@ -118,18 +127,19 @@ def dispatch(args):
             raise GuardError(str(exc)) from None
         record.update(checked)
         final = dict(record, status="success")
-        write_new(job / "result.json", dict(final, text=answer["text"]))
+        gpt.write_new(job / "result.json", dict(final, text=answer["text"]))
         record = final
     except (Exception, KeyboardInterrupt) as exc:
         record.setdefault("code", str(exc) if isinstance(exc, GuardError) else "local_failure")
         record.setdefault("provider_finish", "unknown")
-    write_new(job / "status.json", record)
+    gpt.write_new(job / "status.json", record)
     return record
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    p.add_argument("--provider", choices=oc_sources.MODELS, required=True)
+    p.add_argument("--provider", choices=(*oc_sources.MODELS, "openai-auto"), required=True,
+                   help="openai-auto selects one grant-only GPT model by task, with no fallback.")
     p.add_argument("--task", required=True)
     p.add_argument("--input", required=True)
     p.add_argument("--job-dir", required=True, help="New job directory, never reuse or rename a failed job.")

@@ -4,19 +4,21 @@
 
 ## 选择任务
 
+在主力机拆分新任务时，先找能提高研究质量的独立子问题。对已审核可公开或合成的复杂任务主动派发，不等用户指定或其他入口报错。单份优先用[本机 OpenCode](local-opencode.md#派发) 的 `--provider openai-auto --grant-only`。由 Codex 选任务类型，脚本按下表选定唯一模型。直接使用 Responses 或 Batch 时仍传完整模型名。
+
 | 任务 | 入口 |
 |---|---|
 | 理论反例、论文贡献、计量复算、疑难代码 | `gpt-6.3-astra` 的 `theory`、`review`、`check`、`code-review`、`code` |
 | 公开文献或公告的关键证据、指标歧义、复杂文本提取 | `gpt-6.1-terra` 的 `evidence`、`extract`、`classify`、`organize` |
 | 不急于返回、任务相同且记录彼此独立 | 同一模型与任务，使用 Batch。急件和小样本使用 Responses。 |
 
-Codex 在拆分任务时直接选合适入口。一般执行、简单分类与常规批处理继续按 SCNet 和厦大原分工。需要工具时仍考虑 AMD OpenCode。不要将其他入口失败、未决的请求改送这里。仅限已审核允许公开传输的内容和合成材料。不得传入未公开文稿、审稿件、个人信息、受限数据、私有代码、凭据或整项目。代码只作为文本返回，审查后在本机按授权复测。
+优先把赠额用于理论与研究设计、识别与论文审查、数值算法与代码审查、复杂文献证据。以任务价值决定优先级，不分账、不跟踪百分比、不为消耗赠额增加调用。能在本机确定复算的先用程序验算。一般执行、简单分类与常规批处理继续按 SCNet 和厦大原分工。需要工具时仍考虑 AMD OpenCode。不要将其他入口失败、未决的请求改送这里。仅限已审核允许公开传输的内容和合成材料。不得传入未公开文稿、审稿件、个人信息、受限数据、私有代码、凭据或整项目。代码只作为文本返回，审查后在本机按授权复测。
 
-OpenAI API 与 Codex 属于同平台、同一 GPT 家族。另一个会话、不同 API 模型、切换 Batch 都不能算作独立复核。交给获准的其他平台复核时，按前序实际来源传 `delegate.py --independent-of openai-astra`、`openai-terra` 或 `codex`，多项用逗号分隔。不要给复核人预先判断。保持本机禁用与普通材料授权不变。
+做独立复核时用支持 `--independent-of` 的入口并传入全部实际前序来源。独立复核不要走缺少这一检查的裸 Responses 或 Batch。OpenAI API 与 Codex 属于同平台、同一 GPT 家族。另一个会话、不同 API 模型、切换 Batch 都不能算作独立复核。交给获准的其他平台复核时，按前序实际来源传 `delegate.py --independent-of openai-astra`、`openai-terra` 或 `codex`，多项用逗号分隔。不要给复核人预先判断。保持本机禁用与普通材料授权不变。
 
 ## 运行
 
-在项目本地工作目录使用 Anaconda `codex` 环境和 PowerShell 7。仅原控制器持有密钥并直接连接 `api.openai.com`。主力机[受控 OpenCode](local-opencode.md) 可作为单次 Responses 任务的前端，不能取代赠额校验。下面的直连命令和 Batch 不通过外部 CLI，不自动重试。项目的 OneDrive 目录只归档经核定可保留的成果。把输入和回执保存在不入库的本地目录。
+在项目本地工作目录使用 Anaconda `codex` 环境和 PowerShell 7。仅原控制器持有密钥并直接连接 `api.openai.com`。主力机[受控 OpenCode](local-opencode.md) 是单次 Responses 任务的首选前端，不能取代赠额校验。下面的直连命令和 Batch 不通过外部 CLI，不自动重试。项目的 OneDrive 目录只归档经核定可保留的成果。把输入和回执保存在不入库的本地目录。
 
 ```powershell
 $scripts = Join-Path $HOME '.codex/skills/research-orchestrator/scripts'

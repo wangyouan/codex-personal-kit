@@ -1,8 +1,8 @@
 # 直接派发与错误切换
 
-本页适用于 `delegate.py`。所有研究项目先由 Codex 判断是否有适合[主力机直连 SCNet](scnet-direct.md)或[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。两条路径仅接收审核过的公开内容或合成样例。SCNet 只用赠额，失败即停止该请求。[单笔冻结](scnet-direct.md#故障分流)不影响其他独立任务。`scnet-max` 与 `scnet-glm-flash` 仅供 `disabled` 和 `--independent-of` 使用，不加入常规目的地、`routine` 或备用链。前者家族未知时停止独立审核，后者排除 GLM 家族。
+本页适用于 `delegate.py`。先按[技能入口](../SKILL.md#所有研究项目的默认分工)拆分任务。已授权主力机的高价值公开或合成任务优先使用 GPT。其余工作由 Codex 判断是否有适合[主力机直连 SCNet](scnet-direct.md)或[AMD OpenCode 工作区](amd-opencode.md)的独立子任务。两条路径仅接收审核过的公开内容或合成样例。SCNet 只用赠额，失败即停止该请求。[单笔冻结](scnet-direct.md#故障分流)不影响其他独立任务。`scnet-max` 与 `scnet-glm-flash` 仅供 `disabled` 和 `--independent-of` 使用，不加入常规目的地、`routine` 或备用链。前者家族未知时停止独立审核，后者排除 GLM 家族。
 
-独立长推理先选[可验收的 Harness](#长任务分段与验收)。主力机保留公开与合成任务的[OpenAI 赠额入口](openai-api.md)。`openai-astra` 和 `openai-terra` 只可作为本机 `disabled` 项或复核前序来源，`codex` 仅作前序来源。三者统一按 OpenAI 平台和 GPT 家族排除。默认顺序、`--providers`、`routine` 及备用链均不新增 OpenAI。
+独立长推理先选[可验收的 Harness](#长任务分段与验收)。主力机[OpenAI 赠额入口](openai-api.md) 独立于本脚本。以下限制适用于 `delegate.py`。`openai-astra` 和 `openai-terra` 只可作为本机 `disabled` 项或复核前序来源，`codex` 仅作前序来源。三者统一按 OpenAI 平台和 GPT 家族排除。默认顺序、`--providers`、`routine` 及备用链均不新增 OpenAI。
 
 [本机 OpenCode](local-opencode.md) 专用的 `xmu-kimi-pro`、`xmu-doubao-pro`、`xmu-qwen-max`、`xmu-doubao-turbo`、`xmu-glm53` 在 `delegate.py` 中仅用于 `disabled` 和 `--independent-of`。均属厦大平台，分别归入 Kimi、豆包、千问、豆包和 GLM 家族。不得作为直连目的地，不能加入普通材料授权或备用链。
 

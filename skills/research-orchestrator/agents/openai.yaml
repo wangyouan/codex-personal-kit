@@ -1,4 +1,4 @@
 interface:
   display_name: "研究协作与独立复核"
   short_description: "按资料权限选择主力机 OpenCode、AMD 工作区或独立复核，核验实际模型与交付"
-  default_prompt: "用 $research-orchestrator 拆分研究任务，按本机授权与资料范围选择模型和工具，核对原始证据与复核独立性。"
+  default_prompt: "用 $research-orchestrator 拆分研究任务，按本机授权与资料范围选择模型和工具，主动用 GPT 赠额处理合适的复杂任务，核对原始证据与复核独立性。"

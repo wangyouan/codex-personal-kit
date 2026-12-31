@@ -24,7 +24,7 @@ For one-step public or synthetic work on Windows, [scnet_direct.py](../skills/re
 
 For independent public or synthetic records, [scnet_batch.py](../skills/research-orchestrator/references/scnet-batch.md) uses the same Windows controller and a local progress log. Resume selects only IDs that have never started. It preserves failed and unresolved records for review.
 
-On the authorized Windows workstation, [OpenAI Responses and Batch](../skills/research-orchestrator/references/openai-api.md) handle demanding public or synthetic research checks and extraction. They share the organization's subscription grant. No billing queries, paid fallback or automatic resubmissions. Codex and these API models count as one platform for independent review.
+On the authorized Windows workstation, proactively select [grant-only GPT](../skills/research-orchestrator/references/openai-api.md) for demanding public or synthetic work. For single briefs use `--provider openai-auto --grant-only` with a task. The launcher selects Astra for theory, identification, numerical checks and difficult code or Terra for complex evidence, extraction and ambiguous classification. Independent, nonurgent complex records can use native Batch. Routine extraction and low-risk classification keep their existing paths. No balance checks, paid fallback or resubmission. OpenAI API and Codex share both platform and family for independent review.
 
 The AMD commands are separate.
 

@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Only switch complete installations between verified local snapshots.
 param(
-    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0-rc3','v1.2.0','v1.2.1-rc1','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc5','v1.2.1-rc6','v1.2.1-rc7','v1.2.1-rc8','v1.2.1-rc9','v1.2.1-rc10','v1.2.1-rc11','v1.3.0','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
+    [Parameter(Mandatory)][ValidateSet('v1.0.0','v1.1.0','v1.2.0-rc3','v1.2.0','v1.2.1-rc1','v1.2.1-rc2','v1.2.1-rc3','v1.2.1-rc4','v1.2.1-rc5','v1.2.1-rc6','v1.2.1-rc7','v1.2.1-rc8','v1.2.1-rc9','v1.2.1-rc10','v1.2.1-rc11','v1.3.0','v1.3.1','pre-formalecon','formalecon','output-budget', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
@@ -38,6 +38,7 @@ $releases = [ordered]@{
     'v1.2.1-rc10' = $managed
     'v1.2.1-rc11' = $managed
     'v1.3.0' = $managed
+    'v1.3.1' = $managed
 }
 
 Assert-KitSnapshotLayout (Join-Path $CodexHome 'archive/personal-kit')
@@ -66,7 +67,7 @@ if (!$current.psbase.Count -and $Version -notin 'v1.0.0','v1.1.0','pre-formaleco
     throw "Local edits, mixed installation or missing source snapshot in $CodexHome. No changes made."
 }
 Write-Host "Installed: $($matchesRelease -join ', ') -> $Version"
-if ($Version -ne 'v1.3.0') {
+if ($Version -ne 'v1.3.1') {
     Write-Warning ("Local configuration stays unchanged. If $Version does not support newer models or role lists, " +
         'restore the matching local backups of research-orchestrator.routine.json and research-orchestrator.json ' +
         'before delegating. Do not expand permissions.')

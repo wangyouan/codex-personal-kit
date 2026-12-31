@@ -25,7 +25,7 @@ class LocalTests(unittest.TestCase):
         self.brief = self.dir / "in.txt"
         self.brief.write_bytes(b"Calculate 10+27")
         self.job = self.dir / "j1"
-        self.enterContext(patch.object(oc.delegate, "_preferences", return_value=({}, set())))
+        self.preferences = self.enterContext(patch.object(oc.delegate, "_preferences", return_value=({}, set())))
         self.enterContext(patch.object(oc, "executable", return_value="offline"))
         self.launch = self.enterContext(patch.object(bridge, "launch"))
 
@@ -47,6 +47,81 @@ class LocalTests(unittest.TestCase):
             self.assertEqual(self.run_job(*args, **opts)["status"], "blocked")
         self.launch.assert_not_called()
         self.assertFalse(self.job.exists())
+
+    def test_grant_selector_resolves_all_tasks_offline(self):
+        with patch.object(oc.gpt, "credential") as key, patch.object(oc.gpt, "policy_path") as policy:
+            for name, model, tasks in (
+                ("openai-astra", "gpt-6.3-astra", ("theory", "review", "check", "code-review", "code")),
+                ("openai-terra", "gpt-6.1-terra", ("extract", "classify", "organize", "evidence")),
+            ):
+                for task in tasks:
+                    with self.subTest(task=task):
+                        result = self.run_job("--grant-only", provider="openai-auto", task=task)
+                        self.assertEqual(result, self.run_job("--grant-only", provider=name, task=task))
+                        self.assertEqual((result["status"], result["provider"], result["model"],
+                                          result["platform"], result["family"]),
+                                         ("preview", name, model, "openai", "gpt"))
+            key.assert_not_called()
+            policy.assert_not_called()
+        self.assertNotIn("openai-auto", oc.delegate.MODELS)
+        self.assertNotIn("openai-auto", oc.delegate.PRIOR_ONLY)
+        self.launch.assert_not_called()
+        self.assertFalse(self.job.exists())
+
+    def test_grant_selector_enforces_exclusions_and_consent(self):
+        flags = ("--grant-only", "--apply", "--cleared-public")
+        for task, provider in (("review", "openai-astra"), ("evidence", "openai-terra")):
+            opts = dict(provider="openai-auto", task=task)
+            for prior in ("codex", "openai-astra", "openai-terra", "xmu-m4,codex"):
+                result = self.run_job(*flags, "--independent-of", prior, **opts)
+                self.assertEqual(result["code"], "not_independent")
+            self.assertEqual(self.run_job(*flags[1:], **opts)["code"], "grant_only_required")
+            self.assertEqual(self.run_job(*flags[:-1], **opts)["code"], "clearance_required")
+            self.assertEqual(self.run_job(*flags, "--scnet-free-only", **opts)["status"], "blocked")
+            self.preferences.return_value = ({}, {provider})
+            self.assertEqual(self.run_job(*flags, **opts)["code"], "provider_disabled")
+            self.preferences.return_value = ({}, set())
+        self.assertEqual(self.run_job(*flags, provider="openai-auto", task="writing")["code"],
+                         "model_task_mismatch")
+        self.assertEqual(self.run_job(*flags, provider="xmu-m4")["code"], "grant_provider_mismatch")
+        self.brief.write_bytes(b"/data/private/fixture")
+        self.assertEqual(self.run_job(*flags, provider="openai-auto")["code"], "input_restricted")
+        self.launch.assert_not_called()
+        self.assertFalse(self.job.exists())
+
+    def test_grant_selector_records_actual_source_and_never_replays(self):
+        policy = self.dir / "profile.json"
+        policy.write_bytes(oc.gpt.encode(oc.gpt.policy(oc.gpt.binding_for("fixture-key"))) + b"\n")
+        model = "gpt-6.1-terra"
+        def run(exe, mid, prompt, invoke, events):
+            self.assertEqual(mid, model)
+            result = invoke()
+            if result["status"] != "success":
+                raise oc.GuardError("controller_stop")
+            parts = [{"type": "step_start"}, {"type": "text", "part": {"text": result["text"]}},
+                     {"type": "step_finish", "part": {"reason": "stop"}}]
+            events.write_bytes(b"\n".join(json.dumps(dict(e, sessionID="ses_fixture")).encode() for e in parts))
+
+        self.launch.side_effect = run
+        self.enterContext(patch.object(oc.gpt, "policy_path", return_value=policy))
+        self.enterContext(patch.object(oc.gpt, "credential", return_value="fixture-key"))
+        respond = self.enterContext(patch.object(oc.gpt.Client, "respond"))
+        respond.return_value = dict(object="response", model=model, id="resp_example", status="completed",
+                                    output=[dict(type="message", role="assistant", status="completed",
+                                                 content=[dict(type="output_text", text="37")])])
+        def send():
+            return self.run_job("--grant-only", "--cleared-public", "--apply", "--independent-of", "xmu-m4",
+                                provider="openai-auto", task="evidence")
+
+        self.assertEqual(send()["status"], "success")
+        for file in ("started.json", "status.json", "result.json"):
+            saved = json.loads((self.job / file).read_bytes())
+            self.assertEqual((saved["provider"], saved["model"]), ("openai-terra", model))
+        self.assertEqual(send()["status"], "blocked")
+        self.job = self.dir / "paused"
+        policy.with_suffix(".paused").touch()
+        self.assertEqual(send()["code"], "grant_paused")
+        respond.assert_called_once()
 
     def test_pro_and_full_models_are_public_oc_only(self):
         families = {"xmu-kimi-pro": "kimi", "xmu-doubao-pro": "doubao",

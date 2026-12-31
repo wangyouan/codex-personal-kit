@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Capture the working tree, or the installed pre-formalecon baseline. Never overwrite a snapshot.
 param(
-    [ValidateSet('v1.3.0','v1.2.1-rc11','v1.2.1-rc10','v1.2.1-rc9','v1.2.1-rc8','v1.2.1-rc7','v1.2.1-rc6','v1.2.1-rc5','v1.2.1-rc4','v1.2.1-rc3','v1.2.1-rc2','v1.2.1-rc1','v1.2.0','v1.2.0-rc3','pre-formalecon','formalecon', IgnoreCase = $false)][string]$Version,
+    [ValidateSet('v1.3.1','v1.3.0','v1.2.1-rc11','v1.2.1-rc10','v1.2.1-rc9','v1.2.1-rc8','v1.2.1-rc7','v1.2.1-rc6','v1.2.1-rc5','v1.2.1-rc4','v1.2.1-rc3','v1.2.1-rc2','v1.2.1-rc1','v1.2.0','v1.2.0-rc3','pre-formalecon','formalecon', IgnoreCase = $false)][string]$Version,
     [string]$CodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [switch]$Apply,
     [switch]$DryRun
@@ -14,7 +14,7 @@ $CodexHome = Resolve-PersonalKitHome $CodexHome $repoRoot
 Assert-PersonalKitPath (Join-Path $repoRoot 'skills-manifest.toml')
 $vendor = @(Select-PersonalKitSkill $repoRoot | Where-Object mode -eq 'vendor')
 $hasLean = 'formal-econ-lean' -cin $vendor.install_name
-if (!$Version) { $Version = if ($hasLean) { 'v1.3.0' } else { 'v1.2.0-rc3' } }
+if (!$Version) { $Version = if ($hasLean) { 'v1.3.1' } else { 'v1.2.0-rc3' } }
 if ($Version -eq 'pre-formalecon') {
     # Capture the actual installation, including local routing code revisions.
     $vendor = @($vendor | Where-Object install_name -ne 'formal-econ-lean')

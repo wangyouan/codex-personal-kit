@@ -4,6 +4,8 @@
 
 ## 选择来源
 
+主力机优先把需要深度推理、证据判断或复杂分类的新任务交给 [GPT 赠额入口](openai-api.md)。Codex 判断材料许可和任务复杂度，选择 `--provider openai-auto --grant-only --task 任务类型`。脚本仅根据下表中的任务类型选定一个实际来源，沿用其停用名单、独立性校验、输出预算和授权。可显式点选下表来源。模型不可用时不自动改投。常规摘录、简单分类、小型测试和需要工具的工作沿用原分工。
+
 | 参数 `--provider` | 实际模型 | 任务及保护 |
 |---|---|---|
 | `openai-astra` | gpt-6.3-astra | theory、review、check、code-review、code。加 `--grant-only` |
@@ -17,11 +19,11 @@
 | `scnet-max` | SCNet-Max | code、test、structure。加 `--scnet-free-only` |
 | `scnet-glm-flash` | GLM-5.3-Flash | classify、organize。加 `--scnet-free-only` |
 
-按实际平台及家族判断独立性。有前序执行者时给 `--independent-of` 传真实来源 ID，多个用逗号连接。OpenAI 与 Codex 同源，不能互作独立审核。SCNet-Max 家族不明时无法确立独立性。AMD 与主力机同一来源也不能算独立。
+预览和回执记录实际 `provider`。停用和排除用 `openai-astra` 或 `openai-terra`，不传 `openai-auto`。按实际平台及家族判断独立性。有前序执行者时给 `--independent-of` 传真实来源 ID，多个用逗号连接。OpenAI 与 Codex 同源，不能互作独立审核。SCNet-Max 家族不明时无法确立独立性。AMD 与主力机同一来源也不能算独立。
 
 ## 厦大任务选择
 
-这是派发前的选择顺序。先遵守项目授权、设备停用名单和用户偏好。Codex 选定一个 `--provider`，控制器不自动改投。新增的五个入口不加入 `delegate.py` 常规路由，不扩展普通稿件权限，也不改变 AMD 模型列表。
+以下顺序适用于已经决定使用厦大的任务，包括对 GPT 结果的跨平台复核。先遵守项目授权、设备停用名单和用户偏好。Codex 选定一个 `--provider`，控制器不自动改投。新增的五个入口不加入 `delegate.py` 常规路由，不扩展普通稿件权限，也不改变 AMD 模型列表。
 
 - 审查分期处理、对照组和推断风险时先考虑 `--provider xmu-kimi-pro --task review`，侧重证据定位和样本构成时也可选 GLM-5.4。推导与经济机制选 `--provider xmu-kimi-pro --task theory`，侧重短公式、符号边界和加权复算时可选 `--provider xmu-qwen-max --task check`。复算保留原始算式，由 Codex 独立核数。
 - 需要中文结果段或对照不同机制时可选 `--provider xmu-doubao-pro --task writing`。核对事实前提、共同支持和可识别范围。区分样本内关联和因果效应，核对机制检验所需数据是否可得。
@@ -35,13 +37,13 @@
 ```powershell
 $py = Join-Path $HOME 'anaconda3/envs/codex/python.exe'
 $oc = Join-Path $HOME '.codex/skills/research-orchestrator/scripts/local_opencode.py'
-$job = @('--provider','openai-astra','--grant-only','--task','check','--input','brief.txt','--job-dir','review_A','--end-marker','END_A')
+$job = @('--provider','openai-auto','--grant-only','--task','check','--input','brief.txt','--job-dir','review_A','--end-marker','END_A')
 & $py -B -E -s -X utf8 $oc @job
 # 仅在已核对公开许可和任务范围后执行一次
 & $py -B -E -s -X utf8 $oc @job --cleared-public --apply
 ```
 
-省略 `--apply` 只预览，不联网、不验证余额，不要求常规任务先预览。厦大示例用 `--provider xmu-m4 --task theory`，SCNet 示例用 `--provider scnet-max --task structure --scnet-free-only`。可选 `--ids A,B` 要求输出 JSON 数组，依次含字符串字段 `id`，不带围栏或空行。按需核对其余字段。GPT 和厦大可调 `--max-output`，SCNet 沿用原上限。推理计入生成预算，长任务按独立问题分段。保留原生 [OpenAI Batch](openai-api.md)、[SCNet 按记录续跑](scnet-batch.md)及 [AMD 文件工作区](amd-opencode.md)。
+把 `--task` 改为 `evidence` 即选择 Terra。赠额与 SCNet 仅免费参数不能混用。省略 `--apply` 只预览，不联网、不验证余额，不要求常规任务先预览。厦大示例用 `--provider xmu-m4 --task theory`，SCNet 示例用 `--provider scnet-max --task structure --scnet-free-only`。可选 `--ids A,B` 要求输出 JSON 数组，依次含字符串字段 `id`，不带围栏或空行。按需核对其余字段。GPT 和厦大可调 `--max-output`，SCNet 沿用原上限。推理计入生成预算，长任务按独立问题分段。保留原生 [OpenAI Batch](openai-api.md)、[SCNet 按记录续跑](scnet-batch.md)及 [AMD 文件工作区](amd-opencode.md)。
 
 ## 边界和验收
 

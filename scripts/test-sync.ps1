@@ -463,6 +463,7 @@ source_path = "skills/get-review-theme"
         'v1.2.1-rc10' = 'Resume SCNet batches by stable record ID'
         'v1.2.1-rc11' = 'OpenAI Responses and asynchronous Batch'
         'v1.3.0' = 'Controlled local OpenCode and campus models'
+        'v1.3.1' = 'Proactive grant-only OpenAI routing'
     }
     $archive = "$fakeHome/archive/personal-kit"
     $previousTag = 'v1.2.1-rc3'
@@ -474,6 +475,7 @@ source_path = "skills/get-review-theme"
         'v1.2.1-rc10' = '# Per-request SCNet isolation'
         'v1.2.1-rc11' = '# Per-request SCNet isolation'
         'v1.3.0' = '# Per-request SCNet isolation'
+        'v1.3.1' = '# Per-request SCNet isolation'
     }
     $batchScript = 'skills/research-orchestrator/scripts/fixture_scnet_batch.py'
     $batchGuide = 'skills/research-orchestrator/references/fixture-scnet-batch.md'
@@ -528,7 +530,7 @@ source_path = "skills/get-review-theme"
             [IO.File]::Exists("$archive/$tag/$direct") -eq [IO.File]::Exists("$repo/$direct") -and
             [IO.File]::Exists("$archive/$tag/$batchScript") -eq [IO.File]::Exists("$repo/$batchScript") -and
             [IO.File]::Exists("$archive/$tag/$batchGuide") -eq [IO.File]::Exists("$repo/$batchGuide") -and
-            [IO.File]::Exists("$archive/$tag/$desktop") -eq ($tag -eq 'v1.3.0') -and
+            [IO.File]::Exists("$archive/$tag/$desktop") -eq ($tag -in 'v1.3.0','v1.3.1') -and
             ![IO.File]::Exists("$archive/$tag/opencode-host.json") -and
             ![IO.File]::Exists("$archive/$tag/auth.json") -and
             ![IO.File]::Exists("$archive/$tag/openai-grant.json") -and
@@ -546,6 +548,23 @@ source_path = "skills/get-review-theme"
     Set-SyncFixture "$grants/scnet-max.grant" 'active with one frozen reservation'
     Set-SyncFixture "$grants/scnet-glm-flash.grant" 'active with two frozen reservations'
     Set-SyncFixture $apiGrant '{"fixture":"updated"}'
+    # Routing policy may change, but a local edit or a pause must survive a patch upgrade.
+    $pause = Join-Path $env:LOCALAPPDATA 'CodexResearch/openai-grant.paused'
+    Set-SyncFixture $pause 'paused'
+    Set-SyncFixture "$fakeHome/$orchestrator" 'local routing edit'
+    Invoke-SyncTest $switch @('-Version','v1.3.0','-Apply') -ExpectFailure
+    Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq 'local routing edit') 'Patch rollback lost a routing edit.'
+    Set-SyncFixture "$fakeHome/$orchestrator" $expectedEntries['v1.3.1']
+    foreach ($tag in 'v1.3.0','v1.3.1') {
+        Invoke-SyncTest $switch @('-Version',$tag,'-Apply')
+        Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$orchestrator") -ceq $expectedEntries[$tag] -and
+            [IO.File]::ReadAllText("$fakeHome/$desktop") -ceq '# Controlled local OpenCode' -and
+            [IO.File]::ReadAllText($hostPin) -ceq '{"fixture":"machine-local"}' -and
+            [IO.File]::ReadAllText($apiGrant) -ceq '{"fixture":"updated"}' -and
+            [IO.File]::ReadAllText($pause) -ceq 'paused' -and
+            [IO.File]::ReadAllText($preferences) -ceq $localOrder -and
+            [IO.File]::ReadAllText($policy) -ceq $localPolicy) "$tag failed to preserve local authorization or pause state."
+    }
     Set-SyncFixture "$fakeHome/$desktop" '# user edit'
     Invoke-SyncTest $switch @('-Version','v1.2.1-rc11','-Apply') -ExpectFailure
     Assert-SyncTest ([IO.File]::ReadAllText("$fakeHome/$desktop") -ceq '# user edit') 'Rollback lost a local OpenCode edit.'
@@ -613,7 +632,7 @@ source_path = "skills/get-review-theme"
             [IO.File]::Exists("$fakeHome/$direct") -eq [IO.File]::Exists("$archive/$tag/$direct") -and
             [IO.File]::Exists("$fakeHome/$batchScript") -eq [IO.File]::Exists("$archive/$tag/$batchScript") -and
             [IO.File]::Exists("$fakeHome/$batchGuide") -eq [IO.File]::Exists("$archive/$tag/$batchGuide") -and
-            [IO.File]::Exists("$fakeHome/$desktop") -eq ($tag -eq 'v1.3.0') -and
+            [IO.File]::Exists("$fakeHome/$desktop") -eq ($tag -in 'v1.3.0','v1.3.1') -and
             [IO.File]::ReadAllText($hostPin) -ceq '{"fixture":"machine-local"}' -and
             ![IO.File]::Exists("$fakeHome/auth.json") -and
             [IO.File]::ReadAllText($apiGrant) -ceq '{"fixture":"updated"}' -and

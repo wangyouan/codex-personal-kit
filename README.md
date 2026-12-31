@@ -2,7 +2,7 @@
 
 This repository is the shared source of truth for portable Codex skills, rules, and durable memory across multiple computers. It deliberately excludes Codex runtime state, authentication, secrets, caches, sessions, and SQLite databases.
 
-**Latest release [v1.3.0](https://github.com/wangyouan/codex-personal-kit/releases/tag/v1.3.0)** · [Release notes](docs/release-v1.3.0.md) · [Upgrades and rollback](docs/releases.md) · [Skill guide](docs/skill-routing.md)
+**Current version [v1.3.1](https://github.com/wangyouan/codex-personal-kit/tree/v1.3.1)** · [Patch notes](docs/release-v1.3.1.md) · [Upgrades and rollback](docs/releases.md) · [Skill guide](docs/skill-routing.md)
 
 ## Maintenance handoff
 
@@ -17,7 +17,7 @@ Save release snapshots from a clean checkout of the tagged commit. The [old snap
 - Follow [current routing and local permissions](skills/research-orchestrator/references/routing.md#本机偏好). Codex verifies results. Ordinary unpublished briefs require local routine authorization and an allowlisted service. Highly sensitive material stays local. For independent review, pass actual prior provider IDs to `delegate.py --independent-of` and exclude matching platforms and families across fallbacks. SCNet-Max family remains unverified.
 - [Direct SCNet](skills/research-orchestrator/references/scnet-direct.md) and [AMD OpenCode](skills/research-orchestrator/references/amd-opencode.md) accept only reviewed public or synthetic inputs. Retain per-model free-only safeguards, budgets, probe requirements and receipt checks. Freeze failed reservations, honor safety stops and follow [incident handling](rules/scnet-incidents.md). Never retry or switch to paid use. [Batch resume](skills/research-orchestrator/references/scnet-batch.md) starts only previously unstarted IDs.
 - AMD requires strict SSH host checks, selected file copies for workspaces and local patch review. SCNet-Max requires verified free-only authorization, its model ID and `--scnet-free-only`. The default remains XMU `mm-m4`.
-- OpenAI Responses and Batch share one grant on the authorized workstation only. Require grant-only funding, no paid source and no resubmission. Leave Codex sign-in unchanged. No routine balance checks. Account audits require separate authorization.
+- On the authorized workstation, proactively use [grant-only GPT](skills/research-orchestrator/references/openai-api.md) for demanding public or synthetic research tasks. OpenCode resolves `--provider openai-auto --grant-only` by task to Astra for reasoning and review or Terra for evidence and extraction. Send independent, nonurgent complex records via native Batch. Preserve grant-only funding, no paid source, no balance checks and no resubmission. Codex sign-in stays unchanged. Codex and GPT share a platform and model family.
 - [Grant tools and diagrams](skills/econ-fin-grants/references/sources.md) · [Research orchestration](skills/research-orchestrator/SKILL.md) · [Theory](skills/theoretical-economics-orchestrator/SKILL.md) defaults to L2 with optional [Lean verification](skills/formal-econ-lean/SKILL.md).
 
 ### Verify the theory examples
